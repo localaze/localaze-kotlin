@@ -157,7 +157,7 @@ data class LocalazeConfig(
      * neither is a parameter here and a staging build cannot read production.
      */
     val apiKey: String,
-    val baseUrl: String = "https://localize.sharpy.dev",
+    val baseUrl: String = "https://localaze.com",
     val policy: LocalazeUpdatePolicy = LocalazeUpdatePolicy.MINOR_AND_PATCH,
     val timeoutMillis: Long = 10_000,
     /**

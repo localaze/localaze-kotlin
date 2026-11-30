@@ -890,7 +890,7 @@ class ConformanceTest {
     fun keyOnlyWorks() {
         val config = LocalazeConfig(apiKey = "k")
 
-        assertEquals("https://localize.sharpy.dev", config.baseUrl)
+        assertEquals("https://localaze.com", config.baseUrl)
         assertEquals(LocalazeUpdatePolicy.MINOR_AND_PATCH, config.policy)
         assertEquals(10_000L, config.timeoutMillis)
         assertFalse(config.applyImmediately)

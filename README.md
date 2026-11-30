@@ -1,6 +1,6 @@
 # Localaze for Kotlin and Android
 
-Typed translations for Android and JVM apps, generated from a [Localaze](https://localize.sharpy.dev) release and updated over the air.
+Typed translations for Android and JVM apps, generated from a [Localaze](https://localaze.com) release and updated over the air.
 
 [![CI](https://github.com/localaze/localaze-kotlin/actions/workflows/ci.yml/badge.svg)](https://github.com/localaze/localaze-kotlin/actions/workflows/ci.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/dev.sharpy.localaze/localaze?label=maven%20central)](https://central.sonatype.com/namespace/dev.sharpy.localaze)
@@ -172,7 +172,7 @@ Every option has a default except the key:
 ```kotlin
 return LocalazeConfig(
     apiKey = key,                    // carries the project and the environment
-    baseUrl = "https://localize.sharpy.dev",
+    baseUrl = "https://localaze.com",
     policy = LocalazeUpdatePolicy.MINOR_AND_PATCH,
     timeoutMillis = 10_000,
     applyImmediately = false,
@@ -186,7 +186,7 @@ return LocalazeConfig(
 | Option | Default | What it does |
 |---|---|---|
 | `apiKey` | required | An integration key. It carries the project and the environment, so a staging build cannot read production |
-| `baseUrl` | `https://localize.sharpy.dev` | Your Localaze server, if you run your own |
+| `baseUrl` | `https://localaze.com` | Your Localaze server, if you run your own |
 | `policy` | `MINOR_AND_PATCH` | Which releases an update may apply |
 | `timeoutMillis` | 10 000 | Per request |
 | `applyImmediately` | `false` | Apply a fetched catalog at once rather than on `applyPending()` or the next launch |

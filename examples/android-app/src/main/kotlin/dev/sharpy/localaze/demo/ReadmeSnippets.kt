@@ -52,7 +52,7 @@ internal object ReadmeSnippets {
         // #region config
         return LocalazeConfig(
             apiKey = key,                    // carries the project and the environment
-            baseUrl = "https://localize.sharpy.dev",
+            baseUrl = "https://localaze.com",
             policy = LocalazeUpdatePolicy.MINOR_AND_PATCH,
             timeoutMillis = 10_000,
             applyImmediately = false,

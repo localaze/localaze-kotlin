@@ -28,7 +28,7 @@ Options:
   --key          Integration key. Carries the project and the environment.
   --version      Release to generate from. A build should pin it.
                  Omitted means the environment's live release.
-  --base-url     Default https://localize.sharpy.dev
+  --base-url     Default https://localaze.com
   --package      Package of the generated file. Required.
   --out          Generated file. Default Localaze.g.kt
   --assets       Catalog directory. Default src/main/assets/localaze,
@@ -85,7 +85,7 @@ fun run(arguments: List<String>): Int {
         readOffline(options.getValue("manifest")!!, options.getValue("catalogs")!!)
     } else {
         fetch(options.getValue("key")!!, options["version"],
-            options["base-url"] ?: "https://localize.sharpy.dev", allowGaps)
+            options["base-url"] ?: "https://localaze.com", allowGaps)
     }
     val manifest = inputs.manifest
     if (inputs.problems.isNotEmpty() || manifest == null) {
