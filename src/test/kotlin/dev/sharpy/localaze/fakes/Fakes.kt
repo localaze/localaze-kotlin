@@ -94,12 +94,17 @@ class FakeStorage(
         return asset
     }
 
-    override suspend fun readCache(language: String): String? {
+    /** Every cache key asked for, read or write, in order. */
+    val cacheKeys = ArrayList<String>()
+
+    override suspend fun readCache(key: String): String? {
+        cacheKeys.add(key)
         throwOnRead?.let { throw it }
         return cache
     }
 
-    override suspend fun writeCache(language: String, body: String): Boolean {
+    override suspend fun writeCache(key: String, body: String): Boolean {
+        cacheKeys.add(key)
         if (!writable) return false
         writes++
         cache = body

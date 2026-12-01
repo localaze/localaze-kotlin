@@ -171,4 +171,72 @@ class HardeningTest {
         assertEquals(LocalazeFetchOutcome.FAILED, runtime.update().outcome)
         assertEquals("Выход", runtime.render("auth.sign_out"))
     }
+
+    // L5 — the cache is namespaced by base URL and key
+
+    /** Storage keyed like a real one, so entries under different keys are separate. */
+    private class KeyedStorage : LocalazeStorage {
+        val entries = LinkedHashMap<String, String>()
+        override suspend fun readAsset(language: String): String? = null
+        override suspend fun readCache(key: String): String? = entries[key]
+        override suspend fun writeCache(key: String, body: String): Boolean {
+            entries[key] = body
+            return true
+        }
+    }
+
+    @Test
+    fun theCacheKeyIsAHashOfBaseUrlAndKeyThenTheLanguage() {
+        // printf 'https://localaze.com\nk' | shasum -a 256 — worked out
+        // outside the code, so the formula is pinned and every SDK can be
+        // checked against the same value.
+        assertEquals("53f04309d977db37-ru", localazeCacheKey(LocalazeConfig(apiKey = "k"), "ru"))
+        assertTrue(
+            localazeCacheKey(LocalazeConfig(apiKey = "k"), "ru") !=
+                localazeCacheKey(LocalazeConfig(apiKey = "k", baseUrl = "https://staging.localaze.com"), "ru"))
+        assertTrue(
+            localazeCacheKey(LocalazeConfig(apiKey = "staging"), "ru") !=
+                localazeCacheKey(LocalazeConfig(apiKey = "production"), "ru"))
+    }
+
+    @Test
+    fun aCatalogCachedUnderOneKeyIsNotReadUnderAnother() = blocking {
+        val storage = KeyedStorage()
+        val transport = FakeTransport(
+            mutableMapOf(
+                "/version" to ok(versionBody("1.0.1")),
+                "/translations" to ok(dev.sharpy.localaze.fakes.catalogSaying("from-staging", "1.0.1"))))
+        val staging = runtimeFor(
+            "ru",
+            config = LocalazeConfig(apiKey = "staging-key", transport = transport, storage = storage),
+            compiledIn = dev.sharpy.localaze.fakes.catalogSaying("compiled", "1.0.0"))
+        assertEquals(LocalazeFetchOutcome.APPLIED, staging.update().outcome)
+        assertEquals(1, storage.entries.size)
+
+        val production = runtimeFor(
+            "ru",
+            config = LocalazeConfig(apiKey = "production-key", storage = storage),
+            compiledIn = dev.sharpy.localaze.fakes.catalogSaying("compiled", "1.0.0"))
+        production.load()
+        assertEquals("compiled", production.render("auth.sign_out"))
+
+        val stagingAgain = runtimeFor(
+            "ru",
+            config = LocalazeConfig(apiKey = "staging-key", storage = storage),
+            compiledIn = dev.sharpy.localaze.fakes.catalogSaying("compiled", "1.0.0"))
+        stagingAgain.load()
+        assertEquals("from-staging", stagingAgain.render("auth.sign_out"))
+    }
+
+    @Test
+    fun anEntryUnderTheBareLanguageIsIgnored() = blocking {
+        val storage = KeyedStorage()
+        storage.entries["ru"] = dev.sharpy.localaze.fakes.catalogSaying("from-an-older-sdk", "1.0.1")
+        val runtime = runtimeFor(
+            "ru",
+            config = LocalazeConfig(apiKey = "k", storage = storage),
+            compiledIn = dev.sharpy.localaze.fakes.catalogSaying("compiled", "1.0.0"))
+        runtime.load()
+        assertEquals("compiled", runtime.render("auth.sign_out"))
+    }
 }

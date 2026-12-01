@@ -96,25 +96,30 @@ class AndroidStorage(
             }
         }
 
-    override suspend fun readCache(language: String): String? =
+    override suspend fun readCache(key: String): String? =
         withContext(Dispatchers.IO) {
             try {
-                File(cache, "$language.json").takeIf { it.exists() }
+                File(cache, "$key.json").takeIf { it.exists() }
                     ?.readText(Charsets.UTF_8)
             } catch (_: Throwable) {
                 null
             }
         }
 
-    override suspend fun writeCache(language: String, body: String): Boolean =
+    override suspend fun writeCache(key: String, body: String): Boolean =
         withContext(Dispatchers.IO) {
             try {
                 if (!cache.exists()) cache.mkdirs()
-                File(cache, "$language.json").writeText(body, Charsets.UTF_8)
+                File(cache, "$key.json").writeText(body, Charsets.UTF_8)
+                // The entry an older SDK wrote under the bare language is
+                // never read again; removing it costs one call.
+                namespaced.matchEntire(key)?.let { File(cache, "${it.groupValues[1]}.json").delete() }
                 true
             } catch (_: Throwable) {
                 // Reported by the updater, which knows whether it mattered.
                 false
             }
         }
+
+    private val namespaced = Regex("^[0-9a-f]{16}-(.+)$")
 }

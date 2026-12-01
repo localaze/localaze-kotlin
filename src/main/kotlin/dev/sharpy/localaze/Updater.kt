@@ -154,7 +154,7 @@ internal class Updater(
 
     private suspend fun persist(language: String, body: String): Boolean =
         try {
-            val written = storage.writeCache(language, body)
+            val written = storage.writeCache(localazeCacheKey(config, language), body)
             if (!written) {
                 diagnostics.report(
                     "Could not cache the $language catalog; " +

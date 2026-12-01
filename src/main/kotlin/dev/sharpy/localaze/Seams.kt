@@ -63,24 +63,49 @@ interface LocalazeStorage {
      */
     suspend fun readAsset(language: String): String?
 
-    /** A catalog written by an earlier run. */
-    suspend fun readCache(language: String): String?
+    /**
+     * A catalog written by an earlier run, under [key].
+     *
+     * [key] is the language prefixed with a hash of the base URL and the API
+     * key — `3f2a9c0d1e4b5a6f-ru` — so a catalog cached by a staging build is
+     * never read by a production one. Treat it as an opaque name: it contains
+     * only lowercase hex, a hyphen and the language.
+     */
+    suspend fun readCache(key: String): String?
 
     /**
-     * Persists [body]. Returns false when it could not be written.
+     * Persists [body] under [key], as [readCache] reads it. Returns false when
+     * it could not be written.
      *
      * False is not a failure worth stopping for — the update still applies for
      * this session. It is reported so an app can tell "working, not persisted"
      * from "working".
      */
-    suspend fun writeCache(language: String, body: String): Boolean
+    suspend fun writeCache(key: String, body: String): Boolean
+}
+
+/**
+ * The cache key for [language] under [config]: the first 16 hex characters of
+ * SHA-256(baseUrl + "\n" + apiKey), a hyphen, and the language.
+ *
+ * Keyed by language alone, a catalog cached by a staging build was served to a
+ * production build on the same device, and one cached against one server was
+ * served after switching to another. Entries written before this existed are
+ * simply never read again.
+ */
+internal fun localazeCacheKey(config: LocalazeConfig, language: String): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+        .digest((config.baseUrl + "\n" + config.apiKey).toByteArray(Charsets.UTF_8))
+    val hex = StringBuilder()
+    for (index in 0 until 8) hex.append(String.format("%02x", digest[index].toInt() and 0xff))
+    return "$hex-$language"
 }
 
 /** Storage that has nothing and keeps nothing. */
 object LocalazeNoStorage : LocalazeStorage {
     override suspend fun readAsset(language: String): String? = null
-    override suspend fun readCache(language: String): String? = null
-    override suspend fun writeCache(language: String, body: String): Boolean = false
+    override suspend fun readCache(key: String): String? = null
+    override suspend fun writeCache(key: String, body: String): Boolean = false
 }
 
 /**

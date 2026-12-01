@@ -76,7 +76,7 @@ class LocalazeRuntime(
      * an app that skips it gets no cached updates.
      */
     suspend fun load() {
-        store.load(storage)
+        store.load(storage, localazeCacheKey(config, locale))
     }
 
     /**

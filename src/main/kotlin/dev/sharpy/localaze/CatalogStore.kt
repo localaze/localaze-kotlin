@@ -41,7 +41,7 @@ internal class CatalogStore(
      * checked against the signature again here, because an app upgrade can
      * leave yesterday's catalog next to code that now promises something else.
      */
-    suspend fun load(storage: LocalazeStorage) {
+    suspend fun load(storage: LocalazeStorage, cacheKey: String) {
         read("bundled") { storage.readAsset(language) }?.let { asset ->
             val parsed = LocalazeCatalog.parse(asset)
             if (parsed == null) {
@@ -51,7 +51,7 @@ internal class CatalogStore(
             }
         }
 
-        val raw = read("cached") { storage.readCache(language) } ?: return
+        val raw = read("cached") { storage.readCache(cacheKey) } ?: return
 
         val parsed = LocalazeCatalog.parse(raw)
         if (parsed == null) {
