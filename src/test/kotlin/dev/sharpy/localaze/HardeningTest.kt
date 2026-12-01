@@ -239,4 +239,55 @@ class HardeningTest {
         runtime.load()
         assertEquals("compiled", runtime.render("auth.sign_out"))
     }
+
+    // L6 — a newer bundled catalog beats an older cache
+
+    @Test
+    fun aCacheOlderThanTheBundleIsDropped() = blocking {
+        val reported = Reported()
+        val storage = dev.sharpy.localaze.fakes.FakeStorage(
+            asset = dev.sharpy.localaze.fakes.catalogSaying("from-bundled", "1.2.0"),
+            cache = dev.sharpy.localaze.fakes.catalogSaying("from-old-cache", "1.1.3"))
+        val runtime = runtimeFor(
+            "ru",
+            config = LocalazeConfig(apiKey = "k", onDiagnostic = reported.callback, storage = storage),
+            compiledIn = dev.sharpy.localaze.fakes.catalogSaying("compiled", "1.2.0"))
+
+        runtime.load()
+
+        assertEquals("from-bundled", runtime.render("auth.sign_out"))
+        assertEquals("1.2.0", runtime.version)
+        assertTrue(reported.mentions("older than the bundled 1.2.0"), "${reported.messages}")
+    }
+
+    @Test
+    fun aCacheOlderThanTheCompiledInCopyIsDroppedWhenNoBundleIsFound() = blocking {
+        val storage = dev.sharpy.localaze.fakes.FakeStorage(
+            cache = dev.sharpy.localaze.fakes.catalogSaying("from-old-cache", "1.1.3"))
+        val runtime = runtimeFor(
+            "ru",
+            config = LocalazeConfig(apiKey = "k", storage = storage),
+            compiledIn = dev.sharpy.localaze.fakes.catalogSaying("compiled", "1.2.0"))
+
+        runtime.load()
+
+        assertEquals("compiled", runtime.render("auth.sign_out"))
+    }
+
+    @Test
+    fun aCacheAtOrAboveTheBundleIsKept() = blocking {
+        for (version in listOf("1.2.0", "1.2.1", "1.10.0")) {
+            val storage = dev.sharpy.localaze.fakes.FakeStorage(
+                asset = dev.sharpy.localaze.fakes.catalogSaying("from-bundled", "1.2.0"),
+                cache = dev.sharpy.localaze.fakes.catalogSaying("from-cache", version))
+            val runtime = runtimeFor(
+                "ru",
+                config = LocalazeConfig(apiKey = "k", storage = storage),
+                compiledIn = dev.sharpy.localaze.fakes.catalogSaying("compiled", "1.2.0"))
+
+            runtime.load()
+
+            assertEquals("from-cache", runtime.render("auth.sign_out"), version)
+        }
+    }
 }
