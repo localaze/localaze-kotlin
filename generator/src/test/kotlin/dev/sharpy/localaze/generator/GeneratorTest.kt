@@ -215,27 +215,39 @@ class GeneratorTest {
     // ── Security: what a hostile or intercepted server could send ────────────
 
     @Test
+    fun badLanguage() {
+        for (bad in listOf("pt_BR", "EN")) {
+            val manifest = json(fixture("manifest.json"))
+            manifest["languages"] = listOf("az", "ru", bad)
+            val result = planFixture(manifest, catalogs() + (bad to fixture("catalogs/ru.json")))
+            assertNull(result.plan)
+            assertEquals(1, result.problems.size, "${result.problems}")
+            assertTrue(
+                result.problems[0].startsWith(
+                    "Language \"$bad\" does not match ^[a-z]{2}(-[A-Za-z0-9]{2,8})*\$"),
+                result.problems[0])
+        }
+
+        for (good in listOf("az", "ru", "pt-BR", "zh-Hant-TW", "sr-Latn")) {
+            assertTrue(languagePattern.matches(good), good)
+        }
+        for (bad in listOf("", "a", "AZ", "eng", "az_AZ", "az-", "az-x", "../az", "az/..", "az.json", "az-\u202Eru", "az\n")) {
+            assertFalse(languagePattern.matches(bad), bad)
+        }
+    }
+
+    @Test
     fun aLanguageThatIsAPathFails() {
         val manifest = json(fixture("manifest.json"))
         manifest["languages"] = listOf("az", "ru", "../../build")
         val result = planFixture(manifest, catalogs() + ("../../build" to fixture("catalogs/ru.json")))
         assertNull(result.plan)
         assertEquals(1, result.problems.size, "${result.problems}")
-        assertTrue(result.problems[0].startsWith("Language \"../../build\" is not a language tag"), result.problems[0])
+        assertTrue(result.problems[0].startsWith("Language \"../../build\" does not match"), result.problems[0])
     }
 
     @Test
-    fun languagesFollowThePlatformPattern() {
-        for (good in listOf("az", "ru", "pt-BR", "zh-Hant-TW", "sr-Latn")) {
-            assertTrue(languagePattern.matches(good), good)
-        }
-        for (bad in listOf("", "a", "AZ", "eng", "az_AZ", "az-", "az-x", "../az", "az/..", "az.json", "az-\u202Eru")) {
-            assertFalse(languagePattern.matches(bad), bad)
-        }
-    }
-
-    @Test
-    fun aSourceLanguageOutsideTheLanguagesFails() {
+    fun sourceLanguageMissing() {
         val manifest = json(fixture("manifest.json")).apply { put("sourceLanguage", "en") }
         val result = planFixture(manifest)
         assertNull(result.plan)
@@ -281,7 +293,7 @@ class GeneratorTest {
     }
 
     @Test
-    fun invisibleCharactersAreEscapedInLiteralsAndDroppedFromComments() {
+    fun bidiEscaped() {
         val hidden = "x\u202Ey\u2066z\u200Bw\u200F"
         assertEquals("\"x\\u202ey\\u2066z\\u200bw\\u200f\"", literal(hidden))
         assertEquals("xyzw", kdoc(hidden))

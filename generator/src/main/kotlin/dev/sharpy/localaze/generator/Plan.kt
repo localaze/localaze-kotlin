@@ -125,7 +125,8 @@ fun plan(manifest: String, catalogs: Map<String, String>, allowGaps: Boolean = f
 
     for (language in languages) {
         if (!languagePattern.matches(language)) {
-            problems.add("Language \"$language\" is not a language tag such as az or pt-BR. " +
+            problems.add("Language \"$language\" does not match ${languagePattern.pattern}, " +
+                "the platform's pattern for a language tag such as az or pt-BR. " +
                 "It would be written as a file name, so nothing is generated.")
         }
     }

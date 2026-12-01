@@ -158,18 +158,23 @@ class CommandTest {
     }
 
     @Test
-    fun theKeyComesFromLocalazeKey() = serve { port ->
-        val result = generateWith(mapOf("LOCALAZE_KEY" to "good-key"), "--base-url", "http://127.0.0.1:$port", *outputs())
-        assertEquals(0, result.status, result.stderr)
-        assertEquals(golden.readText(), File(directory, "src/Localaze.g.kt").readText())
-    }
-
-    @Test
-    fun keyWinsOverLocalazeKey() = serve { port ->
-        val result = generateWith(mapOf("LOCALAZE_KEY" to "good-key"),
-            "--key", "wrong-key", "--base-url", "http://127.0.0.1:$port", *outputs())
-        assertEquals(1, result.status)
-        assertTrue(result.stderr.contains("returned 401"), result.stderr)
+    fun keyFromEnv() {
+        // LOCALAZE_KEY alone: the server, which takes only good-key, serves it.
+        serve { port ->
+            val result = generateWith(
+                mapOf("LOCALAZE_KEY" to "good-key"), "--base-url", "http://127.0.0.1:$port", *outputs())
+            assertEquals(0, result.status, result.stderr)
+            assertEquals(golden.readText(), File(directory, "src/Localaze.g.kt").readText())
+        }
+        // Both: --key's value is the one sent, so the server refuses it.
+        directory.deleteRecursively()
+        serve { port ->
+            val result = generateWith(
+                mapOf("LOCALAZE_KEY" to "good-key"),
+                "--key", "wrong-key", "--base-url", "http://127.0.0.1:$port", *outputs())
+            assertEquals(1, result.status)
+            assertTrue(result.stderr.contains("returned 401"), result.stderr)
+        }
     }
 
     @Test
@@ -180,11 +185,40 @@ class CommandTest {
     }
 
     @Test
-    fun anHttpBaseUrlIsRefusedBeforeAnyRequest() {
-        val result = generate("--key", "k", "--base-url", "http://localaze.example", *outputs())
+    fun httpBaseUrlRefused() {
+        val result = generate("--key", "k", "--base-url", "http://example.com", *outputs())
         assertEquals(1, result.status)
-        assertTrue(result.stderr.contains("must use https"), result.stderr)
+        assertTrue(result.stderr.contains("\"http://example.com\" must use https"), result.stderr)
         assertFalse(result.stderr.contains("Could not reach"), result.stderr)
         assertFalse(File(directory, "src").exists())
+
+        // A local host is accepted: nothing listens on port 9, so it gets as
+        // far as trying to connect.
+        val local = generate("--key", "k", "--base-url", "http://localhost:9", *outputs())
+        assertEquals(1, local.status)
+        assertFalse(local.stderr.contains("must use https"), local.stderr)
+        assertTrue(local.stderr.contains("Could not reach http://localhost:9"), local.stderr)
+    }
+
+    @Test
+    fun pathTraversal() {
+        // A manifest naming "../../package", with a catalog where that name
+        // resolves from the catalogs directory.
+        val catalogs = File(directory, "in/a/catalogs").apply { mkdirs() }
+        File(fixtures, "catalogs/az.json").copyTo(File(catalogs, "az.json"))
+        File(fixtures, "catalogs/ru.json").copyTo(File(catalogs, "ru.json"))
+        File(fixtures, "catalogs/ru.json").copyTo(File(directory, "in/package.json"))
+        val manifest = File(directory, "in/manifest.json")
+        manifest.writeText(
+            File(fixtures, "manifest.json").readText()
+                .replace("\"languages\": [\"az\", \"ru\"]", "\"languages\": [\"az\", \"ru\", \"../../package\"]"))
+        assertTrue(manifest.readText().contains("../../package"), "the fixture's languages line moved")
+        val before = directory.walk().map { it.path }.toSet()
+
+        val result = generate("--manifest", manifest.path, "--catalogs", catalogs.path, *outputs())
+
+        assertEquals(1, result.status)
+        assertTrue(result.stderr.contains("Language \"../../package\""), result.stderr)
+        assertEquals(before, directory.walk().map { it.path }.toSet(), "nothing written anywhere")
     }
 }
