@@ -256,9 +256,13 @@ private fun chunks(value: String): List<String> {
     return out.ifEmpty { listOf("") }
 }
 
-/** `pt-BR` becomes `_pluralPtBr`. */
+/**
+ * `pt-BR` becomes `_pluralPtBr`. Only ASCII letters and digits survive, so a
+ * language can never put anything else into an identifier.
+ */
 private fun resolverName(language: String): String =
-    "_plural" + language.split('-', '_').joinToString("") { segment ->
+    "_plural" + language.split('-', '_').joinToString("") { raw ->
+        val segment = raw.filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' }
         segment.take(1).uppercase() + segment.drop(1).lowercase()
     }
 

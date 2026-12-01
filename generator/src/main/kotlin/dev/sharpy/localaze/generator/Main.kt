@@ -99,10 +99,19 @@ fun run(arguments: List<String>): Int {
     val out = options["out"] ?: "Localaze.g.kt"
     val assets = options["assets"] ?: "src/main/assets/localaze"
     try {
-        write(File(out), emitKotlin(planned, packageName))
+        // Every path is checked before anything is written, so a refused one
+        // leaves the previous output untouched.
+        val files = LinkedHashMap<File, String>()
+        val outside = mutableListOf<String>()
         for (language in planned.languages) {
-            write(File(assets, "$language.json"), planned.catalogs.getValue(language))
+            val file = catalogFile(File(assets), language)
+            if (file == null) outside.add("The \"$language\" catalog would be written outside $assets.")
+            else files[file] = planned.catalogs.getValue(language)
         }
+        if (outside.isNotEmpty()) return fail(outside)
+
+        write(File(out), emitKotlin(planned, packageName))
+        for ((file, content) in files) write(file, content)
     } catch (error: IOException) {
         return fail(listOf("Could not write: ${error.message}"))
     }
@@ -116,6 +125,17 @@ private fun fail(problems: List<String>): Int {
     System.err.println("Generation failed:")
     problems.forEach { System.err.println("  - $it") }
     return 1
+}
+
+/**
+ * Where [language]'s catalog goes: directly inside [assets], or null when the
+ * resolved path would land anywhere else. The plan has already refused any
+ * language that is not a plain tag; this is the second lock on the same door.
+ */
+internal fun catalogFile(assets: File, language: String): File? {
+    val directory = assets.canonicalFile
+    val file = File(directory, "$language.json").canonicalFile
+    return if (file.parentFile == directory) file else null
 }
 
 private fun write(file: File, content: String) {
@@ -188,7 +208,9 @@ private fun fetch(key: String, version: String?, baseUrl: String, allowGaps: Boo
         // otherwise pair one version's manifest with another's catalogs.
         val catalogs = LinkedHashMap<String, String>()
         val problems = mutableListOf<String>()
-        for (language in languages) {
+        // A language that is not a tag is never put into a URL. The plan
+        // reports it, beside every other problem.
+        for (language in languages.filter { languagePattern.matches(it) }) {
             val path = "/api/v1/read/translations/${URLEncoder.encode(language, "UTF-8")}"
             val catalog = get(endpoint(base, path, listOf("format" to "resolved", "version" to pinned)), key)
             problems += catalog.problems

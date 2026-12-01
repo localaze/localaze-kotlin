@@ -82,6 +82,14 @@ private val operands = setOf("n", "i", "v")
 private val identifierPattern = Regex("^[A-Za-z][A-Za-z0-9]*$")
 private val ruleCharacters = Regex("^[niv0-9\\s()%=!<>&|]*$")
 private val categoryPattern = Regex("^[a-z]+$")
+
+/**
+ * The platform's own pattern for a language tag, from the backend's
+ * `LanguageRequest`. A language becomes a file name under `--assets` and part
+ * of an identifier, so a code from a hostile or intercepted server such as
+ * `../../build` must fail here rather than become a path.
+ */
+val languagePattern: Regex = Regex("^[a-z]{2}(-[A-Za-z0-9]{2,8})*$")
 private const val PREVIEW_LENGTH = 80
 
 /** `auth.sign_out` becomes `authSignOut`. The same rule names parameters. */
@@ -113,6 +121,19 @@ fun plan(manifest: String, catalogs: Map<String, String>, allowGaps: Boolean = f
     val languages = strings(parsed["languages"], "languages", problems)
     val keys = manifestKeys(parsed["keys"], problems)
     val rules = pluralRules(parsed["pluralRules"], problems)
+    if (problems.isNotEmpty()) return PlanResult(null, problems, warnings)
+
+    for (language in languages) {
+        if (!languagePattern.matches(language)) {
+            problems.add("Language \"$language\" is not a language tag such as az or pt-BR. " +
+                "It would be written as a file name, so nothing is generated.")
+        }
+    }
+    // Generated code falls back to the source language's compiled-in catalog,
+    // so a source missing from the languages is a crash at runtime.
+    if (sourceLanguage !in languages) {
+        problems.add("The source language \"$sourceLanguage\" is not one of the manifest's languages.")
+    }
     if (problems.isNotEmpty()) return PlanResult(null, problems, warnings)
 
     val messages = LinkedHashMap<String, Map<*, *>>()
