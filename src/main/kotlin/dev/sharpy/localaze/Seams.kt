@@ -198,4 +198,14 @@ data class LocalazeConfig(
     val transport: LocalazeTransport? = null,
     /** Defaults to [LocalazeNoStorage], so updates last for the session only. */
     val storage: LocalazeStorage? = null,
-)
+) {
+    /**
+     * Everything but the key, which is masked. A config ends up in logs and
+     * crash reports through string templates nobody thinks twice about, and
+     * the generated `toString()` of a data class printed the key in full.
+     */
+    override fun toString(): String =
+        "LocalazeConfig(apiKey=***, baseUrl=$baseUrl, policy=$policy, timeoutMillis=$timeoutMillis, " +
+            "applyImmediately=$applyImmediately, dateFormatter=$dateFormatter, onDiagnostic=$onDiagnostic, " +
+            "transport=$transport, storage=$storage)"
+}

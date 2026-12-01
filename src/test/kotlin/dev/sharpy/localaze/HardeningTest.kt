@@ -290,4 +290,17 @@ class HardeningTest {
             assertEquals("from-cache", runtime.render("auth.sign_out"), version)
         }
     }
+
+    // I10 — the key never reaches a log through toString
+
+    @Test
+    fun configToStringMasksTheKey() {
+        val config = LocalazeConfig(apiKey = "lz_live_0123456789abcdef", baseUrl = "https://example.org")
+        val text = config.toString()
+        assertTrue("lz_live" !in text && "0123456789abcdef" !in text, text)
+        assertTrue(text.contains("apiKey=***"), text)
+        assertTrue(text.contains("baseUrl=https://example.org"), text)
+        assertEquals("lz_live_0123456789abcdef", config.apiKey)
+        assertEquals(config, config.copy())
+    }
 }
