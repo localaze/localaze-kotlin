@@ -17,7 +17,7 @@ Read `contract/CLAUDE.md` for the rules that govern every SDK package, and `cont
 | `compileSdk` / `targetSdk` | 36 | |
 | AGP | Not needed by the core | Only the Android artifact needs it |
 | Runtime dependencies | **None** | |
-| Distribution | Maven Central, group `dev.sharpy.localaze` | |
+| Distribution | Maven Central, group `com.localaze` (namespace verified on localaze.com) | |
 
 ### Why the core is pure JVM
 
@@ -76,7 +76,7 @@ localaze-kotlin/
 │       └── fakes/                       FakeTransport, FakeStorage
 ```
 
-Package root `dev.sharpy.localaze` matches the backend, which is deliberate — one name for one platform across the whole repository.
+Package root `dev.sharpy.localaze` matches the backend, which is deliberate — one name for one platform across the whole repository. The Maven group is `com.localaze` instead, because Central only grants a namespace for a domain the publisher owns; the two need not match, and apps see only the group, in their dependency line.
 
 ## Transport and storage
 

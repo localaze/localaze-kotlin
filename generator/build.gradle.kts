@@ -10,7 +10,7 @@ plugins {
     signing
 }
 
-group = "dev.sharpy.localaze"
+group = "com.localaze"
 version = rootProject.version
 
 repositories {

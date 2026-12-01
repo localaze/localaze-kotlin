@@ -15,7 +15,7 @@ STAGING="${LOCALAZE_STAGING_DIR:-build/staging-deploy}"
 BUNDLE="build/central-bundle.zip"
 API="https://central.sonatype.com/api/v1/publisher"
 
-[ -d "$STAGING/dev/sharpy/localaze" ] || { echo "Nothing staged in $STAGING. Publish to the staging repository first." >&2; exit 1; }
+[ -d "$STAGING/com/localaze" ] || { echo "Nothing staged in $STAGING. Publish to the staging repository first." >&2; exit 1; }
 
 # Every file Central receives needs a signature and checksums. Refuse here,
 # with the file named, rather than after an upload.
@@ -28,7 +28,7 @@ done < <(find "$STAGING" -type f \( -name '*.jar' -o -name '*.aar' -o -name '*.p
 [ "$missing" = 0 ] || { echo "Not uploading: the bundle is incomplete. Is LOCALAZE_SIGNING_KEY set?" >&2; exit 1; }
 
 for artifact in localaze localaze-generator localaze-android; do
-  [ -d "$STAGING/dev/sharpy/localaze/$artifact" ] || { echo "Not uploading: $artifact is not staged." >&2; exit 1; }
+  [ -d "$STAGING/com/localaze/$artifact" ] || { echo "Not uploading: $artifact is not staged." >&2; exit 1; }
 done
 
 rm -f "$BUNDLE"
@@ -45,7 +45,7 @@ fi
 : "${CENTRAL_PASSWORD:?CENTRAL_PASSWORD is not set}"
 AUTH="Authorization: Bearer $(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64 | tr -d '\n')"
 
-VERSION="$(ls "$STAGING/dev/sharpy/localaze/localaze" | grep -v maven-metadata | head -1)"
+VERSION="$(ls "$STAGING/com/localaze/localaze" | grep -v maven-metadata | head -1)"
 ID="$(curl -sS --fail-with-body -H "$AUTH" \
   -F "bundle=@$BUNDLE" \
   "$API/upload?name=localaze-$VERSION&publishingType=AUTOMATIC")"
@@ -59,7 +59,7 @@ for _ in $(seq 1 60); do
   phase="$(printf '%s' "$state" | python3 -c 'import json,sys; print(json.load(sys.stdin)["deploymentState"])')"
   case "$phase" in
     PUBLISHING|PUBLISHED)
-      echo "accepted: $phase. dev.sharpy.localaze $VERSION appears on Maven Central within about thirty minutes."
+      echo "accepted: $phase. com.localaze $VERSION appears on Maven Central within about thirty minutes."
       exit 0 ;;
     FAILED)
       echo "Central refused the deployment; nothing was published:" >&2

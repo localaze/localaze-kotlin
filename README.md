@@ -10,9 +10,9 @@ Typed translations for Android and JVM apps, generated from a [Localaze](https:/
 
 | Artifact | What it is |
 |---|---|
-| `dev.sharpy.localaze:localaze` | The runtime. Pure Kotlin/JVM, no dependencies |
-| `dev.sharpy.localaze:localaze-android` | The Android transport and storage, over `HttpURLConnection`, assets and `filesDir`. Depends on the runtime |
-| `dev.sharpy.localaze:localaze-generator` | A self-contained jar that writes your app's typed accessors from a release. Never linked into the app |
+| `com.localaze:localaze` | The runtime. Pure Kotlin/JVM, no dependencies |
+| `com.localaze:localaze-android` | The Android transport and storage, over `HttpURLConnection`, assets and `filesDir`. Depends on the runtime |
+| `com.localaze:localaze-generator` | A self-contained jar that writes your app's typed accessors from a release. Never linked into the app |
 
 ## Why
 
@@ -45,11 +45,11 @@ From Maven Central, which every Android project already reads:
 <!-- uncompiled -->
 ```kotlin
 dependencies {
-    implementation("dev.sharpy.localaze:localaze-android:0.2.0")
+    implementation("com.localaze:localaze-android:0.2.0")
 }
 ```
 
-A JVM app without Android depends on `dev.sharpy.localaze:localaze` and supplies its own transport.
+A JVM app without Android depends on `com.localaze:localaze` and supplies its own transport.
 
 ## Generate
 
@@ -60,7 +60,7 @@ Run the generator from your build, with an integration key from the project's se
 val localazeGenerator by configurations.creating
 
 dependencies {
-    localazeGenerator("dev.sharpy.localaze:localaze-generator:0.2.0")
+    localazeGenerator("com.localaze:localaze-generator:0.2.0")
 }
 
 tasks.register<JavaExec>("generateLocalaze") {

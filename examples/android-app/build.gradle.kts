@@ -51,7 +51,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("dev.sharpy.localaze:localaze-android:0.1.0")
+    implementation("com.localaze:localaze-android:0.1.0")
 
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.material3:material3")

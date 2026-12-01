@@ -4,7 +4,7 @@ plugins {
     signing
 }
 
-group = "dev.sharpy.localaze"
+group = "com.localaze"
 version = "0.1.0"
 
 repositories {
