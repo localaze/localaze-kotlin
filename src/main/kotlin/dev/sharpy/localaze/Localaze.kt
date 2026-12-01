@@ -52,6 +52,11 @@ class LocalazeRuntime(
             diagnostics.report("The compiled-in $locale catalog could not be read")
         }
 
+        // Said once here, where the app is being set up, rather than first at
+        // the next fetch. Every fetch still refuses it, naming the URL, and no
+        // request is made with the key.
+        LocalazeBaseUrl.problem(config.baseUrl)?.let { diagnostics.report(it) }
+
         store = CatalogStore(
             language = locale,
             compiledIn = parsed ?: LocalazeCatalog.EMPTY,
