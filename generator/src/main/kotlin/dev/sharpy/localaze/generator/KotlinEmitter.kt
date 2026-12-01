@@ -127,7 +127,7 @@ private fun accessor(out: StringBuilder, key: PlannedKey) = with(out) {
     if (key.preview.isNotEmpty()) docs.add("`${kdoc(key.preview).replace('`', '\'')}`")
     key.selector?.let {
         if (docs.isNotEmpty()) docs.add("")
-        docs.add("Selects on `$it`, so it cannot be called without it.")
+        docs.add("Selects on `${kdoc(it)}`, so it cannot be called without it.")
     }
     when (docs.size) {
         0 -> Unit
@@ -279,7 +279,7 @@ internal fun literal(value: String): String {
             '\t' -> out.append("\\t")
             '\b' -> out.append("\\b")
             else ->
-                if (character.code < 0x20 || character.code == 0x7F) {
+                if (character.code < 0x20 || character.code == 0x7F || isInvisible(character)) {
                     out.append("\\u").append(String.format("%04x", character.code))
                 } else {
                     out.append(character)
@@ -289,8 +289,25 @@ internal fun literal(value: String): String {
     return out.append('"').toString()
 }
 
-/** Text safe inside a `//` comment: one line, nothing else. */
-private fun comment(value: String): String = value.replace(Regex("[\\r\\n\\u2028\\u2029]+"), " ")
+/**
+ * Bidirectional controls and invisible characters: U+202A–U+202E, U+2066–U+2069
+ * and U+200B–U+200F. In a literal they become escapes; in a comment they are
+ * dropped. Left in place they make the source read differently from how it
+ * compiles (Trojan Source), and a reviewer of the generated diff sees nothing.
+ */
+internal fun isInvisible(character: Char): Boolean =
+    character in '\u202A'..'\u202E' || character in '\u2066'..'\u2069' || character in '\u200B'..'\u200F'
 
-/** Text safe inside a KDoc block: one line, and never the end of the block. */
-private fun kdoc(value: String): String = comment(value).replace("*/", "* /")
+/** Text safe inside a `//` comment: one line, nothing invisible. */
+private fun comment(value: String): String =
+    value.filterNot(::isInvisible).replace(Regex("[\\r\\n\\u2028\\u2029]+"), " ")
+
+/**
+ * Text safe inside a KDoc block: one line, never the end of the block, and
+ * never the start of a nested one. Kotlin block comments nest, so a slash
+ * followed by a star in a preview opens a second comment, the closing marker
+ * then ends only that one, and the file no longer compiles. A space goes
+ * between any slash and star, in either order.
+ */
+internal fun kdoc(value: String): String =
+    comment(value).replace(Regex("(?<=/)(?=\\*)|(?<=\\*)(?=/)"), " ")

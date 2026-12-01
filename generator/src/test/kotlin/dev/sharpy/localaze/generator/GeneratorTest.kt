@@ -264,4 +264,41 @@ class GeneratorTest {
         val source = emitKotlin(planFixture(manifest, catalogs() + ("pt-BR" to text(pt))).plan!!, "p")
         assertTrue(source.contains("private fun _pluralPtBr(value: Double): String?"), source)
     }
+
+    @Test
+    fun aPreviewCannotOpenOrCloseTheKdocBlock() {
+        val text = "a /* b */ c */* d"
+        val message = mapOf(
+            "selectors" to emptyList<String>(), "params" to emptyList<Any>(),
+            "variants" to mapOf("*" to listOf(mapOf("text" to text))))
+        val result = planFixture(
+            withKey(mapOf("key" to "comment.trap", "params" to emptyList<Any>(), "selects" to false)),
+            mapOf("az" to catalog("az", "comment.trap", message), "ru" to catalog("ru", "comment.trap", message)))
+        val source = emitKotlin(result.plan!!, "p")
+        // The exact line, so a change to the rewrite is a reviewed diff.
+        assertTrue(source.contains("    /** `a / * b * / c * / * d` */\n    val commentTrap: String get() ="), source)
+        assertEquals("a / * b * / c * / * d", kdoc(text))
+    }
+
+    @Test
+    fun invisibleCharactersAreEscapedInLiteralsAndDroppedFromComments() {
+        val hidden = "x\u202Ey\u2066z\u200Bw\u200F"
+        assertEquals("\"x\\u202ey\\u2066z\\u200bw\\u200f\"", literal(hidden))
+        assertEquals("xyzw", kdoc(hidden))
+        for (code in (0x202A..0x202E) + (0x2066..0x2069) + (0x200B..0x200F)) {
+            assertTrue(isInvisible(code.toChar()), "U+%04X".format(code))
+        }
+        assertFalse(isInvisible('\u200A'))
+        assertFalse(isInvisible('\u2070'))
+
+        val message = mapOf(
+            "selectors" to emptyList<String>(), "params" to emptyList<Any>(),
+            "variants" to mapOf("*" to listOf(mapOf("text" to hidden))))
+        val result = planFixture(
+            withKey(mapOf("key" to "bidi.trap", "params" to emptyList<Any>(), "selects" to false)),
+            mapOf("az" to catalog("az", "bidi.trap", message), "ru" to catalog("ru", "bidi.trap", message)))
+        val source = emitKotlin(result.plan!!, "p")
+        assertTrue(source.none { isInvisible(it) }, "no invisible character reaches the source")
+        assertTrue(source.contains("    /** `xyzw` */"), source)
+    }
 }
