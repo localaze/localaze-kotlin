@@ -14,7 +14,7 @@ import java.io.File
  *
  * Everything that decides *what* happens — policy, the signature check,
  * rendering, resolution order — is in `localaze-kotlin` and has no Android
- * dependency, which is what lets its 52-case conformance suite run on the JVM
+ * dependency, which is what lets its 58-test conformance suite run on the JVM
  * in milliseconds. This module only supplies *how* bytes move, and it is
  * deliberately small enough to read in one sitting.
  *

@@ -39,6 +39,12 @@ java {
     withJavadocJar()
 }
 
+// The conformance cases for a cross-origin redirect and an oversized body run
+// against the default transport's HTTP. That lives in android/, which needs an
+// Android SDK to build, so the tests compile the one file in, as the generator
+// does. Test sources only: the runtime jar never contains it.
+sourceSets["test"].kotlin.srcDir("android/src/main/kotlin/dev/sharpy/localaze/http")
+
 tasks.test {
     useJUnitPlatform()
 

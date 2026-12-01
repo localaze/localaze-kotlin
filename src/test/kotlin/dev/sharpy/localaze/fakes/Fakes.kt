@@ -116,9 +116,16 @@ class FakeStorage(
 class Reported {
     val messages = ArrayList<String>()
 
-    val callback: LocalazeDiagnostic = { message, _ -> messages.add(message) }
+    /** The second argument, where a transport's own error goes. */
+    val details = ArrayList<String>()
 
-    fun mentions(fragment: String): Boolean = messages.any { it.contains(fragment) }
+    val callback: LocalazeDiagnostic = { message, detail ->
+        messages.add(message)
+        if (detail != null) details.add(detail)
+    }
+
+    fun mentions(fragment: String): Boolean =
+        messages.any { it.contains(fragment) } || details.any { it.contains(fragment) }
 
     val isEmpty: Boolean get() = messages.isEmpty()
 }

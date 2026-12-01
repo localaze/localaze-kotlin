@@ -41,7 +41,10 @@ kotlinc src/main/kotlin -d build/localaze.jar
 # what Gradle does for src/test by default.
 echo "compiling the tests..."
 CP="build/localaze.jar:${KOTLIN_LIB}/kotlin-test.jar:${KOTLIN_LIB}/kotlin-test-junit5.jar:${JUNIT}:${GUARDIAN}:${OPENTEST}"
-kotlinc src/test/kotlin -cp "$CP" -Xfriend-paths=build/localaze.jar -d build/tests.jar
+# LocalazeHttp is the default transport's HTTP, compiled in for the cases that
+# need a real connection, as build.gradle.kts does.
+kotlinc src/test/kotlin android/src/main/kotlin/dev/sharpy/localaze/http \
+  -cp "$CP" -Xfriend-paths=build/localaze.jar -d build/tests.jar
 
 echo "running the conformance suite..."
 kotlin -cp "build/tests.jar:${CP}" dev.sharpy.localaze.conformance.ConformanceRunner

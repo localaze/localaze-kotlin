@@ -1,13 +1,17 @@
 package dev.sharpy.localaze.conformance
 
+import dev.sharpy.localaze.LocalazeBaseUrl
 import dev.sharpy.localaze.LocalazeCatalog
 import dev.sharpy.localaze.LocalazeConfig
 import dev.sharpy.localaze.LocalazeFetchOutcome
 import dev.sharpy.localaze.LocalazeResponse
+import dev.sharpy.localaze.LocalazeStorage
 import dev.sharpy.localaze.LocalazeUpdatePolicy
 import dev.sharpy.localaze.LocalazeVersion
+import dev.sharpy.localaze.localazeCacheKey
 import dev.sharpy.localaze.localazeIsoUtc
 import dev.sharpy.localaze.localazeRender
+import dev.sharpy.localaze.fakes.DefaultHttpTransport
 import dev.sharpy.localaze.fakes.FakeStorage
 import dev.sharpy.localaze.fakes.FakeTransport
 import dev.sharpy.localaze.fakes.Reported
@@ -17,8 +21,10 @@ import dev.sharpy.localaze.fakes.fixture
 import dev.sharpy.localaze.fakes.fixtureSignature
 import dev.sharpy.localaze.fakes.ok
 import dev.sharpy.localaze.fakes.plural
+import dev.sharpy.localaze.fakes.reply
 import dev.sharpy.localaze.fakes.runtimeFor
 import dev.sharpy.localaze.fakes.versionBody
+import dev.sharpy.localaze.fakes.withServers
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -525,6 +531,109 @@ class ConformanceTest {
         assertEquals(1, storage.writes)
     }
 
+    @Test
+    fun catalogVersionMustMatch() = blocking {
+        // /version offers a patch the policy accepts. The translations endpoint
+        // serves a minor instead, as it would if one were published between
+        // the two requests.
+        val reported = Reported()
+        val storage = FakeStorage()
+        val transport = FakeTransport(
+            mutableMapOf(
+                "/version" to ok(versionBody("1.0.1")),
+                "/translations" to ok(fixture("updates/minor-1.1.0-ru.json"))))
+        val runtime = runtimeFor(
+            "ru",
+            config = LocalazeConfig(
+                apiKey = "k", applyImmediately = true, onDiagnostic = reported.callback,
+                transport = transport, storage = storage))
+
+        val status = runtime.update()
+
+        val catalogUrl = transport.urls.single { it.contains("/translations/") }
+        assertTrue(
+            catalogUrl.endsWith("/api/v1/read/translations/ru?format=resolved&version=1.0.1"),
+            catalogUrl)
+        assertEquals(LocalazeFetchOutcome.FAILED, status.outcome)
+        assertTrue(status.detail!!.contains("version 1.1.0, not the 1.0.1"), status.detail)
+        assertTrue(reported.mentions("version 1.1.0, not the 1.0.1"), "${reported.messages}")
+        assertEquals("1.0.0", runtime.version)
+        assertEquals("settings.title", runtime.render("settings.title"), "1.1.0's new key is absent")
+        assertEquals(0, storage.writes, "a refused catalog leaves no trace")
+
+        // A catalog with no version at all is refused the same way.
+        transport.responses["/translations"] = ok(
+            catalogSaying("unversioned", "1.0.1").replace("\"version\":\"1.0.1\",", ""))
+        val unversioned = runtime.update()
+
+        assertEquals(LocalazeFetchOutcome.FAILED, unversioned.outcome)
+        assertTrue(unversioned.detail!!.contains("has no version, not the 1.0.1"), unversioned.detail)
+        assertEquals("Выход", runtime.render("auth.sign_out"))
+        assertEquals(0, storage.writes)
+    }
+
+    @Test
+    fun crossOriginRedirectRefused() = withServers { start ->
+        val (otherPort, other) = start { it.reply(200, fixture("updates/patch-1.0.1-ru.json")) }
+        val (port, _) = start { exchange ->
+            if (exchange.requestURI.path.endsWith("/version")) {
+                exchange.reply(200, versionBody("1.0.1"))
+            } else {
+                // Another port is another origin, though the host is the same.
+                exchange.reply(
+                    302, "",
+                    mapOf("Location" to "http://127.0.0.1:$otherPort${exchange.requestURI}"))
+            }
+        }
+        val reported = Reported()
+        val storage = FakeStorage()
+        val runtime = runtimeFor(
+            "ru",
+            config = LocalazeConfig(
+                apiKey = "secret-key", baseUrl = "http://127.0.0.1:$port",
+                applyImmediately = true, onDiagnostic = reported.callback,
+                transport = DefaultHttpTransport(), storage = storage))
+
+        val status = blocking { runtime.update() }
+
+        assertEquals(LocalazeFetchOutcome.FAILED, status.outcome)
+        assertTrue(reported.mentions("another origin"), "${reported.messages} ${reported.details}")
+        assertEquals(0, other.count, "the other origin never sees the key: ${other.paths}")
+        assertEquals("Выход", runtime.render("auth.sign_out"))
+        assertEquals(0, storage.writes)
+    }
+
+    @Test
+    fun bodyCapped() = withServers { start ->
+        val (port, _) = start { exchange ->
+            if (exchange.requestURI.path.endsWith("/version")) {
+                exchange.reply(200, versionBody("1.0.1"))
+            } else {
+                // Streamed with no length, so only the reading can stop it.
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.use { out ->
+                    val chunk = ByteArray(64 * 1024) { ' '.code.toByte() }
+                    repeat(6 * 1024 * 1024 / chunk.size + 1) { out.write(chunk) }
+                }
+            }
+        }
+        val reported = Reported()
+        val storage = FakeStorage()
+        val runtime = runtimeFor(
+            "ru",
+            config = LocalazeConfig(
+                apiKey = "k", baseUrl = "http://127.0.0.1:$port",
+                applyImmediately = true, onDiagnostic = reported.callback,
+                transport = DefaultHttpTransport(), storage = storage))
+
+        val status = blocking { runtime.update() }
+
+        assertEquals(LocalazeFetchOutcome.FAILED, status.outcome)
+        assertTrue(reported.mentions("larger than 5 MiB"), "${reported.messages} ${reported.details}")
+        assertEquals("Выход", runtime.render("auth.sign_out"))
+        assertEquals(0, storage.writes)
+    }
+
     // Resolution — contract section 7
 
     @Test
@@ -656,6 +765,114 @@ class ConformanceTest {
         assertTrue(runtime.applyPending())
         assertEquals("from-applied", runtime.render("auth.sign_out"))
         assertFalse(runtime.applyPending())
+    }
+
+    /** Storage keyed like a real one, so entries under different keys are separate. */
+    private class KeyedStorage : LocalazeStorage {
+        val entries = LinkedHashMap<String, String>()
+        override suspend fun readAsset(language: String): String? = null
+        override suspend fun readCache(key: String): String? = entries[key]
+        override suspend fun writeCache(key: String, body: String): Boolean {
+            entries[key] = body
+            return true
+        }
+    }
+
+    @Test
+    fun cacheNamespaced() = blocking {
+        // The contract's own value, so every SDK is checked against one number.
+        assertEquals("85935ec9ad72b055-ru", localazeCacheKey(LocalazeConfig(apiKey = "demo-key"), "ru"))
+        assertEquals(
+            "85935ec9ad72b055-ru",
+            localazeCacheKey(LocalazeConfig(apiKey = "demo-key", baseUrl = "https://localaze.com/"), "ru"),
+            "a trailing slash is not another configuration")
+
+        val compiled = catalogSaying("compiled", "1.0.0")
+        val storage = KeyedStorage()
+        val transport = FakeTransport(
+            mutableMapOf(
+                "/version" to ok(versionBody("1.0.1")),
+                "/translations" to ok(catalogSaying("from-staging", "1.0.1"))))
+        val staging = runtimeFor(
+            "ru",
+            config = LocalazeConfig(apiKey = "staging-key", transport = transport, storage = storage),
+            compiledIn = compiled)
+        assertEquals(LocalazeFetchOutcome.APPLIED, staging.update().outcome)
+        assertEquals(
+            listOf(localazeCacheKey(LocalazeConfig(apiKey = "staging-key"), "ru")),
+            storage.entries.keys.toList())
+
+        // Another key, then another base URL: neither reads staging's entry.
+        for (config in listOf(
+            LocalazeConfig(apiKey = "production-key", storage = storage),
+            LocalazeConfig(apiKey = "staging-key", baseUrl = "https://eu.localaze.com", storage = storage))) {
+            val other = runtimeFor("ru", config = config, compiledIn = compiled)
+            other.load()
+            assertEquals("compiled", other.render("auth.sign_out"), config.baseUrl)
+        }
+
+        val stagingAgain = runtimeFor(
+            "ru", config = LocalazeConfig(apiKey = "staging-key", storage = storage), compiledIn = compiled)
+        stagingAgain.load()
+        assertEquals("from-staging", stagingAgain.render("auth.sign_out"))
+
+        // An entry an older SDK wrote under the bare language is never read.
+        val legacy = KeyedStorage()
+        legacy.entries["ru"] = catalogSaying("from-an-older-sdk", "1.0.1")
+        val upgraded = runtimeFor(
+            "ru", config = LocalazeConfig(apiKey = "k", storage = legacy), compiledIn = compiled)
+        upgraded.load()
+        assertEquals("compiled", upgraded.render("auth.sign_out"))
+    }
+
+    @Test
+    fun bundledNewerThanCache() = blocking {
+        val reported = Reported()
+        val storage = FakeStorage(
+            asset = fixture("updates/minor-1.1.0-ru.json"),
+            cache = fixture("updates/patch-1.0.1-ru.json"))
+        val runtime = runtimeFor(
+            "ru", config = LocalazeConfig(apiKey = "k", onDiagnostic = reported.callback, storage = storage))
+
+        runtime.load()
+
+        assertEquals("Выход", runtime.render("auth.sign_out"), "not the cached 1.0.1's Выйти")
+        assertEquals("1.1.0", runtime.version)
+        assertTrue(reported.mentions("older than the bundled 1.1.0"), "${reported.messages}")
+
+        // With no bundled asset readable, the compiled-in copy is the floor.
+        val noAsset = runtimeFor(
+            "ru",
+            config = LocalazeConfig(
+                apiKey = "k", storage = FakeStorage(cache = catalogSaying("from-old-cache", "1.1.3"))),
+            compiledIn = catalogSaying("compiled", "1.2.0"))
+        noAsset.load()
+        assertEquals("compiled", noAsset.render("auth.sign_out"))
+
+        // A version that does not parse cannot be shown to be newer.
+        val garbled = Reported()
+        val unparseable = runtimeFor(
+            "ru",
+            config = LocalazeConfig(
+                apiKey = "k", onDiagnostic = garbled.callback,
+                storage = FakeStorage(cache = catalogSaying("from-garbled-cache", "latest"))))
+        unparseable.load()
+        assertEquals("Выход", unparseable.render("auth.sign_out"))
+        assertTrue(garbled.mentions("\"latest\" is not a version"), "${garbled.messages}")
+
+        // Equal or higher is kept, compared numerically.
+        for (version in listOf("1.2.0", "1.2.1", "1.10.0")) {
+            val kept = runtimeFor(
+                "ru",
+                config = LocalazeConfig(
+                    apiKey = "k",
+                    storage = FakeStorage(
+                        asset = catalogSaying("from-bundled", "1.2.0"),
+                        cache = catalogSaying("from-cache", version))),
+                compiledIn = catalogSaying("compiled", "1.2.0"))
+            kept.load()
+            assertEquals("from-cache", kept.render("auth.sign_out"), version)
+        }
     }
 
     // Failure — contract section 8
@@ -916,6 +1133,53 @@ class ConformanceTest {
             .update()
 
         assertTrue(transport.urls[0].startsWith("https://staging.localaze.internal"))
+    }
+
+    @Test
+    fun httpsRequired() = blocking {
+        val reported = Reported()
+        val transport = FakeTransport(
+            mutableMapOf(
+                "/version" to ok(versionBody("1.0.1")),
+                "/translations" to ok(fixture("updates/patch-1.0.1-ru.json"))))
+        val runtime = runtimeFor(
+            "ru",
+            config = LocalazeConfig(
+                apiKey = "secret-key", baseUrl = "http://example.com", applyImmediately = true,
+                onDiagnostic = reported.callback, transport = transport))
+
+        // Reported when constructed, before anything is asked of it.
+        assertTrue(reported.mentions("\"http://example.com\" must use https"), "${reported.messages}")
+
+        for (status in listOf(runtime.update(), runtime.update(), runtime.update(pinnedVersion = "1.0.1"))) {
+            assertEquals(LocalazeFetchOutcome.FAILED, status.outcome)
+            assertTrue(status.detail!!.contains("http://example.com"), status.detail)
+        }
+        assertTrue(transport.urls.isEmpty(), "the key is never sent: ${transport.urls}")
+        assertEquals("Выход", runtime.render("auth.sign_out"))
+
+        for (local in listOf(
+            "http://localhost:8787", "http://127.0.0.1", "http://[::1]", "http://10.0.2.2:8787",
+            "http://LOCALHOST", "HTTP://[::1]:8080")) {
+            val accepted = Reported()
+            val localTransport = FakeTransport(
+                mutableMapOf(
+                    "/version" to ok(versionBody("1.0.1")),
+                    "/translations" to ok(fixture("updates/patch-1.0.1-ru.json"))))
+            val stub = runtimeFor(
+                "ru",
+                config = LocalazeConfig(
+                    apiKey = "k", baseUrl = local, applyImmediately = true,
+                    onDiagnostic = accepted.callback, transport = localTransport))
+            assertEquals(LocalazeFetchOutcome.APPLIED, stub.update().outcome, local)
+            assertFalse(accepted.mentions("https"), "$local: ${accepted.messages}")
+        }
+
+        for (refused in listOf(
+            "http://10.0.2.3", "http://localhost.example.com", "http://127.0.0.2", "ftp://localaze.com",
+            "localaze.com", "", "https://", "not a url")) {
+            assertTrue(LocalazeBaseUrl.problem(refused) != null, refused)
+        }
     }
 
     // Purity — contract sections 2, 3 and 10

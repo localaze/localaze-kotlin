@@ -21,7 +21,7 @@ Read `contract/CLAUDE.md` for the rules that govern every SDK package, and `cont
 
 ### Why the core is pure JVM
 
-The cross-platform guarantee is only worth something if it is tested, and the conformance suite is 52 cases that must run on **every build**. On the JVM they take milliseconds. As an Android library they would need an emulator or Robolectric, and a suite that slow is a suite people start skipping.
+The cross-platform guarantee is only worth something if it is tested, and the conformance suite is 58 tests that must run on **every build**. On the JVM they take milliseconds. As an Android library they would need an emulator or Robolectric, and a suite that slow is a suite people start skipping.
 
 Keeping `Context` out of the core is what makes this possible, which is why `Transport` and `Storage` are interfaces rather than a convenience over `Context`.
 
@@ -74,7 +74,7 @@ localaze-kotlin/
 │   └── test/kotlin/dev/sharpy/localaze/
 │       ├── conformance/                 one file per group in contract/conformance.json
 │       ├── golden/                      Localaze.g.kt, the generator's golden, compiled and rendered
-│       └── fakes/                       FakeTransport, FakeStorage
+│       └── fakes/                       FakeTransport, FakeStorage, local servers for LocalazeHttp
 ```
 
 Package root `dev.sharpy.localaze` matches the backend, which is deliberate — one name for one platform across the whole repository. The Maven group is `com.localaze` instead, because Central only grants a namespace for a domain the publisher owns; the two need not match, and apps see only the group, in their dependency line.
@@ -101,7 +101,7 @@ This does not remove the platform's Android `strings.xml` export. That serves te
 
 - **It is its own Gradle module and its own jar.** Nothing an app links contains generator code, and the runtime jar gains nothing from it.
 - **It shares `Json.kt` and `BaseUrl.kt` by compiling the files in**, not by depending on the runtime. Both stay internal, so the runtime's public API does not widen to serve a build tool.
-- **It shares `android/src/main/kotlin/dev/sharpy/localaze/http/LocalazeHttp.kt` the same way** — the bounded GET behind `AndroidTransport`: one origin for redirects, a 5 MiB body cap, a deadline for the whole request. Its tests, `generator/src/test/…/LocalazeHttpTest.kt`, therefore run on the JVM with `./gradlew test`, against real sockets, with no Android SDK.
+- **It shares `android/src/main/kotlin/dev/sharpy/localaze/http/LocalazeHttp.kt` the same way** — the bounded GET behind `AndroidTransport`: one origin for redirects, a 5 MiB body cap, a deadline for the whole request. Its tests, `generator/src/test/…/LocalazeHttpTest.kt`, therefore run on the JVM with `./gradlew test`, against real sockets, with no Android SDK. The runtime's test sources compile it in too, for the conformance cases that need a real connection (`fetch.cross-origin-redirect-refused`, `fetch.body-capped`).
 - **It targets Java 8** and uses `HttpURLConnection`, so it runs wherever the runtime builds.
 - **The JVM's limits shape the output.** A string constant holds at most 65,535 bytes, so a large compiled-in catalog is split into chunks. A method holds at most 64 KB of bytecode, so the signature map is built in functions of 500 entries.
 - **Plural conditions are rewritten to `Double` arithmetic.** Kotlin will not compare a `Double` with an `Int` literal, so every operand is a `Double` and every literal gains `.0`.

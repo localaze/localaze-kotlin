@@ -25,7 +25,7 @@ the 11 and 111 exceptions, and the ISO-8601 date rendering, on any machine. The
 Compose UI and the Android transport and storage need a real Android build.
 
 The SDK underneath is verified independently: the repository root builds and
-runs its 52 conformance tests under real Gradle.
+runs its 58 conformance tests under real Gradle.
 
 ## Run it
 
@@ -34,6 +34,9 @@ Start the stub server first:
 ```
 cd ../../contract/stub-server && dart run serve.dart
 ```
+
+It listens on the host's loopback only, which the emulator's `10.0.2.2` and
+`adb reverse` both arrive on.
 
 Then:
 
