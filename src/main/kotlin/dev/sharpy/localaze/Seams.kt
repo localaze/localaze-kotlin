@@ -95,7 +95,7 @@ interface LocalazeStorage {
  */
 internal fun localazeCacheKey(config: LocalazeConfig, language: String): String {
     val digest = java.security.MessageDigest.getInstance("SHA-256")
-        .digest((config.baseUrl + "\n" + config.apiKey).toByteArray(Charsets.UTF_8))
+        .digest((config.baseUrl.trimEnd('/') + "\n" + config.apiKey).toByteArray(Charsets.UTF_8))
     val hex = StringBuilder()
     for (index in 0 until 8) hex.append(String.format("%02x", digest[index].toInt() and 0xff))
     return "$hex-$language"
