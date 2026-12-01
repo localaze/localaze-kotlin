@@ -2,9 +2,9 @@ package dev.sharpy.localaze.generator
 
 import dev.sharpy.localaze.Json
 import dev.sharpy.localaze.LocalazeBaseUrl
+import dev.sharpy.localaze.http.LocalazeHttp
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import kotlin.system.exitProcess
@@ -244,20 +244,17 @@ private fun endpoint(base: String, path: String, query: List<Pair<String, String
         "$name=${URLEncoder.encode(value, "UTF-8")}"
     })
 
+/**
+ * One request, bounded as the Android transport's are: 30 seconds for the
+ * whole request, a 5 MiB body, and no redirect to another origin. A request
+ * that never completed throws, so [fetch] reports it as unreachable.
+ */
 private fun get(url: URL, key: String): Response {
-    val connection = url.openConnection() as HttpURLConnection
-    try {
-        connection.connectTimeout = 30_000
-        connection.readTimeout = 30_000
-        connection.setRequestProperty("X-Localaze-Key", key)
-        connection.setRequestProperty("Accept", "application/json")
-        val status = connection.responseCode
-        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val body = stream?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
-        return if (status == 200) Response(body, emptyList()) else Response(null, problemsOf(url, status, body))
-    } finally {
-        connection.disconnect()
-    }
+    val result = LocalazeHttp.get(
+        url.toString(), mapOf("X-Localaze-Key" to key, "Accept" to "application/json"), 30_000)
+    result.error?.let { throw IOException(it) }
+    val body = result.body ?: ""
+    return if (result.status == 200) Response(body, emptyList()) else Response(null, problemsOf(url, result.status, body))
 }
 
 /** The server's RFC 9457 problem, read for its detail and any gaps. */

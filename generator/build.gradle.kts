@@ -23,7 +23,15 @@ repositories {
 // package is listed too.
 sourceSets["main"].kotlin {
     srcDir("${rootDir}/src/main/kotlin")
-    include("dev/sharpy/localaze/Json.kt", "dev/sharpy/localaze/BaseUrl.kt", "dev/sharpy/localaze/generator/**")
+    // The bounded GET the Android transport uses, so redirects, the body cap
+    // and the deadline behave the same in both and are tested here, on the JVM.
+    srcDir("${rootDir}/android/src/main/kotlin")
+    include(
+        "dev/sharpy/localaze/Json.kt",
+        "dev/sharpy/localaze/BaseUrl.kt",
+        "dev/sharpy/localaze/http/**",
+        "dev/sharpy/localaze/generator/**",
+    )
 }
 
 dependencies {

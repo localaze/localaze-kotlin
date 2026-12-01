@@ -4,11 +4,10 @@ import android.content.Context
 import dev.sharpy.localaze.LocalazeResponse
 import dev.sharpy.localaze.LocalazeStorage
 import dev.sharpy.localaze.LocalazeTransport
+import dev.sharpy.localaze.http.LocalazeHttp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * The Android side of the SDK: the two seams the pure-Kotlin core leaves open.
@@ -38,42 +37,22 @@ class AndroidTransport(
      * Returns a failed response rather than throwing, whatever goes wrong.
      *
      * A caller that has to wrap every call in a try/catch has an interface that
-     * lied to it, and this one promises not to throw.
+     * lied to it, and this one promises not to throw. [timeoutMillis] covers
+     * the whole request, body included; the body is capped at 5 MiB, and a
+     * redirect to another origin fails rather than carrying the key there
+     * (see `LocalazeHttp`).
      */
     override suspend fun get(
         url: String,
         headers: Map<String, String>,
     ): LocalazeResponse = withContext(Dispatchers.IO) {
-        var connection: HttpURLConnection? = null
         try {
-            connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = timeoutMillis
-                readTimeout = timeoutMillis
-                headers.forEach { (name, value) -> setRequestProperty(name, value) }
-            }
-
-            val status = connection.responseCode
-            val etag = connection.getHeaderField("ETag")
-
-            // 304 carries no body, and reading one would block until the
-            // timeout rather than returning the cheap answer the ETag bought.
-            if (status == HttpURLConnection.HTTP_NOT_MODIFIED) {
-                return@withContext LocalazeResponse(status = status, etag = etag)
-            }
-
-            // utf8 explicitly: catalogs carry Cyrillic and Azerbaijani, and the
-            // platform default is not guaranteed to be either.
-            val stream =
-                if (status in 200..299) connection.inputStream else connection.errorStream
-
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-
-            LocalazeResponse(status = status, body = body, etag = etag)
+            val result = LocalazeHttp.get(url, headers, timeoutMillis.toLong())
+            val error = result.error
+            if (error != null) LocalazeResponse.failed(error)
+            else LocalazeResponse(status = result.status, body = result.body, etag = result.etag)
         } catch (error: Throwable) {
             LocalazeResponse.failed(error.toString())
-        } finally {
-            connection?.disconnect()
         }
     }
 }
