@@ -27,6 +27,9 @@ concurrency:
 
 env:
   KOTLIN_VERSION: 2.1.21
+  # From kotlin-compiler-2.1.21.zip.sha256 on the JetBrains release. Change it
+  # with KOTLIN_VERSION; a download that does not match fails the job.
+  KOTLIN_SHA256: 1ba08a8b45da99339a0601134cc037b54cf85e9bc0edbe76dcbd27c2d684a977
 
 jobs:
   kotlin:
@@ -36,7 +39,7 @@ jobs:
     steps:
       # Named explicitly: when another repository calls this workflow, a bare
       # checkout would fetch the caller.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: localaze/localaze-kotlin
           ref: ${{ inputs.contract-ref && 'main' || '' }}
@@ -49,12 +52,12 @@ jobs:
           git -C contract checkout --quiet FETCH_HEAD
           echo "Testing against contract $(git -C contract rev-parse --short HEAD)"
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: The README's examples
         run: python3 contract/scripts/check-snippets.py README.md
@@ -66,7 +69,8 @@ jobs:
       # alone, so the part that matters most is checked without Android.
       - name: kotlinc
         run: |
-          curl -sSLo kotlinc.zip "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip"
+          curl -fsSLo kotlinc.zip "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip"
+          echo "${KOTLIN_SHA256}  kotlinc.zip" | sha256sum -c -
           unzip -q kotlinc.zip -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
 
@@ -97,7 +101,7 @@ jobs:
 
       - name: Test reports
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports
           path: |
