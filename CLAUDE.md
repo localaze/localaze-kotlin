@@ -50,7 +50,7 @@ localaze-kotlin/
 ├── settings.gradle.kts            the runtime, plus the generator module
 ├── verify.sh                      the runtime suite, kotlinc only
 ├── generator/                     the generator: a self-contained jar, never linked into an app
-│   ├── build.gradle.kts           compiles ../src/main/.../Json.kt in, depends on nothing
+│   ├── build.gradle.kts           compiles Json.kt, BaseUrl.kt and android/…/http/ in, depends on nothing
 │   └── src/
 │       ├── main/kotlin/dev/sharpy/localaze/generator/
 │       │   ├── Plan.kt                  decides and checks
@@ -69,6 +69,7 @@ localaze-kotlin/
 │   │   ├── Updater.kt                   currentVersion, fetchIfAccepted, ETag
 │   │   ├── Diagnostics.kt
 │   │   ├── Json.kt                      a minimal reader; see On the JSON reader
+│   │   ├── BaseUrl.kt                   https only, except a local stub; shared with the generator
 │   │   └── Seams.kt                     Transport, Storage, config, diagnostics
 │   └── test/kotlin/dev/sharpy/localaze/
 │       ├── conformance/                 one file per group in contract/conformance.json
@@ -99,7 +100,8 @@ This does not remove the platform's Android `strings.xml` export. That serves te
 `java -jar localaze-generator.jar`, specified in `contract/generator-contract.md`.
 
 - **It is its own Gradle module and its own jar.** Nothing an app links contains generator code, and the runtime jar gains nothing from it.
-- **It shares `Json.kt` by compiling the file in**, not by depending on the runtime. `Json` stays internal, so the runtime's public API does not widen to serve a build tool.
+- **It shares `Json.kt` and `BaseUrl.kt` by compiling the files in**, not by depending on the runtime. Both stay internal, so the runtime's public API does not widen to serve a build tool.
+- **It shares `android/src/main/kotlin/dev/sharpy/localaze/http/LocalazeHttp.kt` the same way** — the bounded GET behind `AndroidTransport`: one origin for redirects, a 5 MiB body cap, a deadline for the whole request. Its tests, `generator/src/test/…/LocalazeHttpTest.kt`, therefore run on the JVM with `./gradlew test`, against real sockets, with no Android SDK.
 - **It targets Java 8** and uses `HttpURLConnection`, so it runs wherever the runtime builds.
 - **The JVM's limits shape the output.** A string constant holds at most 65,535 bytes, so a large compiled-in catalog is split into chunks. A method holds at most 64 KB of bytecode, so the signature map is built in functions of 500 entries.
 - **Plural conditions are rewritten to `Double` arithmetic.** Kotlin will not compare a `Double` with an `Int` literal, so every operand is a `Double` and every literal gains `.0`.
