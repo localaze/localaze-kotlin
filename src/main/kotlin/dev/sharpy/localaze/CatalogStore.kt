@@ -70,11 +70,19 @@ internal class CatalogStore(
         // An app upgrade ships a newer bundled catalog beside the cache an
         // older build wrote. The cache outranks the bundle, so without this
         // the upgrade's text would lose to last month's. The compiled-in copy
-        // stands in for a bundle that is missing: it is the same release.
+        // stands in for a bundle that is missing: it is the same release. A
+        // cached version that does not parse cannot be shown to be newer, so
+        // it loses too.
         val floor = bundled ?: compiledIn
         val cachedVersion = LocalazeVersion.parse(parsed.version)
+        if (cachedVersion == null) {
+            diagnostics.report(
+                "Dropping the cached $language catalog: its version \"${parsed.version}\" " +
+                    "is not a version")
+            return
+        }
         val floorVersion = LocalazeVersion.parse(floor.version)
-        if (cachedVersion != null && floorVersion != null && cachedVersion < floorVersion) {
+        if (floorVersion != null && cachedVersion < floorVersion) {
             diagnostics.report(
                 "Dropping the cached $language catalog ${parsed.version}: " +
                     "older than the bundled ${floor.version}")
