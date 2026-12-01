@@ -66,6 +66,18 @@ class LocalazeHttpTest {
     }
 
     @Test
+    fun sameOriginRedirectsStopAfterFive() {
+        val hits = java.util.concurrent.atomic.AtomicInteger()
+        val port = server { exchange ->
+            hits.incrementAndGet()
+            exchange.reply(302, "", mapOf("Location" to "/loop"))
+        }
+        val result = LocalazeHttp.get("http://127.0.0.1:$port/loop", emptyMap(), 5_000)
+        assertEquals("more than 5 redirects", result.error)
+        assertEquals(6, hits.get(), "the first request and five redirects")
+    }
+
+    @Test
     fun aCrossOriginRedirectFailsAndTheKeyNeverLeaves() {
         val hits = AtomicInteger()
         val elsewhere = server { exchange ->
