@@ -44,8 +44,11 @@ JAVA_HOME=<jdk 17+> ANDROID_HOME=<sdk> ../../gradlew -p . installDebug
 This app has no Gradle wrapper of its own, so it borrows the Kotlin package's. The SDK comes in as composite builds by coordinates, as a real app would depend on the published packages.
 
 **An emulator reaches the host at `10.0.2.2`, not `localhost`.** That one
-catches everybody once, so it is the default. A device on the same network wants
-the machine's address — change `LOCALAZE_BASE_URL` in `build.gradle.kts`.
+catches everybody once, so it is the default. A physical device reaches it with
+`adb reverse tcp:8787 tcp:8787` and `http://localhost:8787` as
+`LOCALAZE_BASE_URL` in `build.gradle.kts`. Plain HTTP to any other address is
+refused twice over: by the SDK, which takes `http` only for `localhost`,
+`127.0.0.1`, `::1` and `10.0.2.2`, and by the app's network security config.
 
 ## What to try
 

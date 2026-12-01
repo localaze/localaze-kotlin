@@ -7,12 +7,13 @@
         android:label="Localaze SDK"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:usesCleartextTraffic="true">
+        android:networkSecurityConfig="@xml/network_security_config">
 
         <!--
-          usesCleartextTraffic is here because the stub server runs over plain
-          HTTP on a developer machine. A shipping app talks to
-          https://localaze.com and must not carry this.
+          The stub server runs over plain HTTP on a developer machine, so the
+          network security config allows cleartext to that machine only:
+          10.0.2.2, localhost and 127.0.0.1. A shipping app talks to
+          https://localaze.com and carries no such config.
         -->
 
         <activity
