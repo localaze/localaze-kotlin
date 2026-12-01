@@ -12,7 +12,7 @@ plugins {
 }
 
 group = "com.localaze"
-version = "0.2.1"
+version = "0.3.0"
 
 android {
     namespace = "dev.sharpy.localaze.android"
@@ -48,7 +48,7 @@ kotlin {
 dependencies {
     // By coordinates. settings.gradle.kts substitutes the local build until
     // the core is published.
-    api("com.localaze:localaze:0.2.1")
+    api("com.localaze:localaze:0.3.0")
 
     // Coroutines is the one dependency, and it is unavoidable: the SDK's
     // interfaces are suspending, which is what an Android app expects. Every
