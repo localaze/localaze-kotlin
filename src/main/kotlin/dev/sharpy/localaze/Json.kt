@@ -20,6 +20,18 @@ package dev.sharpy.localaze
  */
 internal object Json {
 
+    /**
+     * Objects and arrays nest at most this deep. A catalog nests six levels; a
+     * payload of a few thousand `[` would otherwise recurse until the stack
+     * overflows, and a `StackOverflowError` is an `Error`, not an `Exception`.
+     */
+    const val MAX_DEPTH = 64
+
+    /**
+     * `Throwable`, not `Exception`: a hostile body must not reach the app as an
+     * `Error` either. The depth cap means none is expected; this is the floor
+     * under it.
+     */
     fun parse(body: String): Any? =
         try {
             Reader(body).run {
@@ -27,12 +39,17 @@ internal object Json {
                 skipWhitespace()
                 if (atEnd()) value else null
             }
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             null
         }
 
     private class Reader(private val source: String) {
         private var at = 0
+        private var depth = 0
+
+        private fun enter() {
+            if (++depth > MAX_DEPTH) throw IllegalStateException("nested deeper than $MAX_DEPTH")
+        }
 
         fun atEnd(): Boolean = at >= source.length
 
@@ -57,9 +74,10 @@ internal object Json {
 
         private fun readObject(): Map<String, Any?> {
             expect('{')
+            enter()
             val out = LinkedHashMap<String, Any?>()
             skipWhitespace()
-            if (peek() == '}') { at++; return out }
+            if (peek() == '}') { at++; depth--; return out }
 
             while (true) {
                 skipWhitespace()
@@ -70,7 +88,7 @@ internal object Json {
                 skipWhitespace()
                 when (source[at]) {
                     ',' -> at++
-                    '}' -> { at++; return out }
+                    '}' -> { at++; depth--; return out }
                     else -> throw IllegalStateException("expected , or }")
                 }
             }
@@ -78,16 +96,17 @@ internal object Json {
 
         private fun readArray(): List<Any?> {
             expect('[')
+            enter()
             val out = ArrayList<Any?>()
             skipWhitespace()
-            if (peek() == ']') { at++; return out }
+            if (peek() == ']') { at++; depth--; return out }
 
             while (true) {
                 out.add(readValue())
                 skipWhitespace()
                 when (source[at]) {
                     ',' -> at++
-                    ']' -> { at++; return out }
+                    ']' -> { at++; depth--; return out }
                     else -> throw IllegalStateException("expected , or ]")
                 }
             }
