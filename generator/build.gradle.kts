@@ -1,8 +1,9 @@
 // The generator: a build-time command, never linked into an app.
 //
-// It shares one source file with the runtime, the JSON reader, compiled in
-// rather than depended on: the runtime keeps Json internal, and the generator
-// emits text, so it needs nothing else from the runtime at all.
+// It shares two source files with the runtime, the JSON reader and the base
+// URL rule, compiled in rather than depended on: the runtime keeps both
+// internal, and the generator emits text, so it needs nothing else from the
+// runtime at all.
 
 plugins {
     kotlin("jvm")
@@ -17,12 +18,12 @@ repositories {
     mavenCentral()
 }
 
-// The runtime's source directory is added, then narrowed to Json.kt. The
+// The runtime's source directory is added, then narrowed to those two files. The
 // include patterns apply across both directories, so the generator's own
 // package is listed too.
 sourceSets["main"].kotlin {
     srcDir("${rootDir}/src/main/kotlin")
-    include("dev/sharpy/localaze/Json.kt", "dev/sharpy/localaze/generator/**")
+    include("dev/sharpy/localaze/Json.kt", "dev/sharpy/localaze/BaseUrl.kt", "dev/sharpy/localaze/generator/**")
 }
 
 dependencies {

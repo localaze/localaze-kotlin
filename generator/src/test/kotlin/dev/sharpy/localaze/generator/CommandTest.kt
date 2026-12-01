@@ -178,4 +178,13 @@ class CommandTest {
         assertEquals(64, result.status)
         assertTrue(result.stderr.contains("LOCALAZE_KEY or --key is required"), result.stderr)
     }
+
+    @Test
+    fun anHttpBaseUrlIsRefusedBeforeAnyRequest() {
+        val result = generate("--key", "k", "--base-url", "http://localaze.example", *outputs())
+        assertEquals(1, result.status)
+        assertTrue(result.stderr.contains("must use https"), result.stderr)
+        assertFalse(result.stderr.contains("Could not reach"), result.stderr)
+        assertFalse(File(directory, "src").exists())
+    }
 }

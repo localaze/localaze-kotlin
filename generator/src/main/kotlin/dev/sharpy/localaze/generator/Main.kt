@@ -1,6 +1,7 @@
 package dev.sharpy.localaze.generator
 
 import dev.sharpy.localaze.Json
+import dev.sharpy.localaze.LocalazeBaseUrl
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -31,7 +32,8 @@ Options:
                  when both are set.
   --version      Release to generate from. A build should pin it.
                  Omitted means the environment's live release.
-  --base-url     Default https://localaze.com
+  --base-url     Default https://localaze.com. Must be https, except for
+                 localhost, 127.0.0.1, ::1 and 10.0.2.2.
   --package      Package of the generated file. Required.
   --out          Generated file. Default Localaze.g.kt
   --assets       Catalog directory. Default src/main/assets/localaze,
@@ -85,11 +87,14 @@ fun run(arguments: List<String>): Int {
     }
 
     val allowGaps = "allow-gaps" in options
+    val baseUrl = options["base-url"] ?: "https://localaze.com"
+    if (!offline) {
+        LocalazeBaseUrl.problem(baseUrl)?.let { return fail(listOf("--base-url: $it.")) }
+    }
     val inputs = if (offline) {
         readOffline(options.getValue("manifest")!!, options.getValue("catalogs")!!)
     } else {
-        fetch(key!!, options["version"],
-            options["base-url"] ?: "https://localaze.com", allowGaps)
+        fetch(key!!, options["version"], baseUrl, allowGaps)
     }
     val manifest = inputs.manifest
     if (inputs.problems.isNotEmpty() || manifest == null) {

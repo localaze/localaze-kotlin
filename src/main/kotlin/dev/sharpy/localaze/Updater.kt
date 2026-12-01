@@ -66,6 +66,10 @@ internal class Updater(
                 detail = "policy none makes no request")
         }
 
+        // A configuration error, not a network one: the key is never sent to
+        // a URL that would expose it.
+        LocalazeBaseUrl.problem(config.baseUrl)?.let { return null to failed(it) }
+
         // A pin answers the version question, so the endpoint is not called.
         val available = pinnedVersion ?: currentVersion()
         if (available == null) {
@@ -160,6 +164,10 @@ internal class Updater(
         if (transport == null) {
             diagnostics.report(
                 "No transport configured; supply one from the Android artifact")
+            return null
+        }
+        LocalazeBaseUrl.problem(config.baseUrl)?.let {
+            diagnostics.report(it)
             return null
         }
 

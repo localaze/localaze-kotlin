@@ -61,4 +61,58 @@ class HardeningTest {
         assertEquals("Выход", runtime.render("auth.sign_out"))
         assertTrue(reported.mentions("no readable messages"), "${reported.messages}")
     }
+
+    // L7 — https only, except a local stub
+
+    @Test
+    fun onlyHttpsOrALocalStubIsAccepted() {
+        for (good in listOf(
+            "https://localaze.com", "HTTPS://localaze.com/", "https://staging.example.org:8443/base",
+            "http://localhost:8787", "http://127.0.0.1", "http://[::1]:8080", "http://10.0.2.2:8787",
+            "http://LOCALHOST")) {
+            assertNull(LocalazeBaseUrl.problem(good), good)
+        }
+        for (bad in listOf(
+            "http://localaze.com", "http://10.0.2.3", "http://localhost.evil.com", "ftp://localaze.com",
+            "localaze.com", "", "https://", "not a url")) {
+            assertNotNull(LocalazeBaseUrl.problem(bad), bad)
+        }
+    }
+
+    @Test
+    fun anHttpBaseUrlIsAConfigurationErrorAndSendsNothing() = blocking {
+        val reported = Reported()
+        val transport = FakeTransport(
+            mutableMapOf(
+                "/version" to ok(versionBody("1.0.1")),
+                "/translations" to ok(dev.sharpy.localaze.fakes.fixture("updates/patch-1.0.1-ru.json"))))
+        val runtime = runtimeFor(
+            "ru",
+            config = LocalazeConfig(
+                apiKey = "secret-key", baseUrl = "http://localaze.com", applyImmediately = true,
+                onDiagnostic = reported.callback, transport = transport))
+
+        val status = runtime.update()
+
+        assertEquals(LocalazeFetchOutcome.FAILED, status.outcome)
+        assertTrue(status.detail!!.contains("must use https"), status.detail)
+        assertTrue(transport.urls.isEmpty(), "the key must never be sent: ${transport.urls}")
+        assertTrue(reported.mentions("must use https"), "${reported.messages}")
+        assertEquals("Выход", runtime.render("auth.sign_out"))
+    }
+
+    @Test
+    fun aLocalStubOverHttpStillWorks() = blocking {
+        val transport = FakeTransport(
+            mutableMapOf(
+                "/version" to ok(versionBody("1.0.1")),
+                "/translations" to ok(dev.sharpy.localaze.fakes.fixture("updates/patch-1.0.1-ru.json"))))
+        val runtime = runtimeFor(
+            "ru",
+            config = LocalazeConfig(
+                apiKey = "k", baseUrl = "http://10.0.2.2:8787", applyImmediately = true,
+                transport = transport))
+
+        assertEquals(LocalazeFetchOutcome.APPLIED, runtime.update().outcome)
+    }
 }
