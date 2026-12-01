@@ -21,11 +21,14 @@ private val usage = """
 Generates typed Localaze translations for one published release.
 
 Usage:
-  java -jar localaze-generator.jar --key <integration key> --version <x.y.z> --package <name>
+  LOCALAZE_KEY=<integration key> java -jar localaze-generator.jar --version <x.y.z> --package <name>
   java -jar localaze-generator.jar --manifest <file> --catalogs <dir> --package <name>
 
 Options:
   --key          Integration key. Carries the project and the environment.
+                 Prefer the LOCALAZE_KEY environment variable: an argument
+                 shows in the process list and the shell history. --key wins
+                 when both are set.
   --version      Release to generate from. A build should pin it.
                  Omitted means the environment's live release.
   --base-url     Default https://localaze.com
@@ -70,8 +73,9 @@ fun run(arguments: List<String>): Int {
         System.err.println("error: --manifest and --catalogs go together.")
         return 64
     }
-    if (!offline && options["key"].isNullOrEmpty()) {
-        System.err.println("error: --key is required, or --manifest with --catalogs.")
+    val key = resolveKey(options["key"], System.getenv("LOCALAZE_KEY"))
+    if (!offline && key == null) {
+        System.err.println("error: LOCALAZE_KEY or --key is required, or --manifest with --catalogs.")
         return 64
     }
     val packageName = options["package"]
@@ -84,7 +88,7 @@ fun run(arguments: List<String>): Int {
     val inputs = if (offline) {
         readOffline(options.getValue("manifest")!!, options.getValue("catalogs")!!)
     } else {
-        fetch(options.getValue("key")!!, options["version"],
+        fetch(key!!, options["version"],
             options["base-url"] ?: "https://localaze.com", allowGaps)
     }
     val manifest = inputs.manifest
@@ -120,6 +124,14 @@ fun run(arguments: List<String>): Int {
         "${planned.keys.size} keys, ${planned.languages.size} languages. Catalogs in $assets/.")
     return 0
 }
+
+/**
+ * The integration key: `--key` when given, otherwise `LOCALAZE_KEY`. The
+ * environment is the better home, since an argument shows in `ps` and in shell
+ * history, but an explicit option still wins so a one-off run can override it.
+ */
+internal fun resolveKey(option: String?, environment: String?): String? =
+    option?.takeIf { it.isNotEmpty() } ?: environment?.takeIf { it.isNotEmpty() }
 
 private fun fail(problems: List<String>): Int {
     System.err.println("Generation failed:")

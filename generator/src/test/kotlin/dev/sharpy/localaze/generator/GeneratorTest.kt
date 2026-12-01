@@ -301,4 +301,13 @@ class GeneratorTest {
         assertTrue(source.none { isInvisible(it) }, "no invisible character reaches the source")
         assertTrue(source.contains("    /** `xyzw` */"), source)
     }
+
+    @Test
+    fun theKeyOptionWinsOverTheEnvironment() {
+        assertEquals("option", resolveKey("option", "environment"))
+        assertEquals("environment", resolveKey(null, "environment"))
+        assertEquals("environment", resolveKey("", "environment"))
+        assertNull(resolveKey(null, ""))
+        assertNull(resolveKey(null, null))
+    }
 }

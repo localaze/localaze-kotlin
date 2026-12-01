@@ -98,8 +98,9 @@ dependencies {
 tasks.register<JavaExec>("generateLocalaze") {
     classpath = localazeGenerator
     mainClass.set("dev.sharpy.localaze.generator.MainKt")
+    // The key comes from LOCALAZE_KEY in the environment, which the task
+    // inherits. Not an argument: those show in the process list.
     args(
-        "--key", providers.environmentVariable("LOCALAZE_KEY").get(),
         "--version", "1.4.0",
         "--package", "com.example.app.l10n",
         "--out", "src/main/kotlin/com/example/app/l10n/Localaze.g.kt",
@@ -108,7 +109,7 @@ tasks.register<JavaExec>("generateLocalaze") {
 }
 ```
 
-then `./gradlew generateLocalaze`. Keep the key in an environment variable or your CI's secrets, never in the repository. The task writes:
+then `LOCALAZE_KEY=… ./gradlew generateLocalaze`. The generator reads the key from `LOCALAZE_KEY`; `--key` also works and wins when both are set, but an argument shows in the process list and the shell history. Keep the key in your CI's secrets, never in the repository. The task writes:
 
 | Output | Default | Check it in? |
 |---|---|---|

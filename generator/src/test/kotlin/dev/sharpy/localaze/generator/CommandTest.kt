@@ -28,10 +28,14 @@ class CommandTest {
 
     private class Result(val status: Int, val stdout: String, val stderr: String)
 
-    private fun generate(vararg arguments: String): Result {
+    private fun generate(vararg arguments: String): Result = generateWith(emptyMap(), *arguments)
+
+    private fun generateWith(environment: Map<String, String>, vararg arguments: String): Result {
         val java = File(System.getProperty("java.home"), "bin/java").path
-        val process = ProcessBuilder(listOf(java, "-jar", System.getProperty("localaze.generatorJar")) + arguments)
-            .start()
+        val builder = ProcessBuilder(listOf(java, "-jar", System.getProperty("localaze.generatorJar")) + arguments)
+        builder.environment().remove("LOCALAZE_KEY")
+        builder.environment().putAll(environment)
+        val process = builder.start()
         val stdout = process.inputStream.bufferedReader().readText()
         val stderr = process.errorStream.bufferedReader().readText()
         return Result(process.waitFor(), stdout, stderr)
@@ -151,5 +155,27 @@ class CommandTest {
         assertTrue(result.stderr.contains("returned 422"))
         assertTrue(result.stderr.contains("inbox.unread is missing in az"))
         assertFalse(File(directory, "src").exists())
+    }
+
+    @Test
+    fun theKeyComesFromLocalazeKey() = serve { port ->
+        val result = generateWith(mapOf("LOCALAZE_KEY" to "good-key"), "--base-url", "http://127.0.0.1:$port", *outputs())
+        assertEquals(0, result.status, result.stderr)
+        assertEquals(golden.readText(), File(directory, "src/Localaze.g.kt").readText())
+    }
+
+    @Test
+    fun keyWinsOverLocalazeKey() = serve { port ->
+        val result = generateWith(mapOf("LOCALAZE_KEY" to "good-key"),
+            "--key", "wrong-key", "--base-url", "http://127.0.0.1:$port", *outputs())
+        assertEquals(1, result.status)
+        assertTrue(result.stderr.contains("returned 401"), result.stderr)
+    }
+
+    @Test
+    fun withNeitherKeyItIsAUsageError() {
+        val result = generate(*outputs())
+        assertEquals(64, result.status)
+        assertTrue(result.stderr.contains("LOCALAZE_KEY or --key is required"), result.stderr)
     }
 }
