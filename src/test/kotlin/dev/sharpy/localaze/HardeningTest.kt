@@ -115,4 +115,60 @@ class HardeningTest {
 
         assertEquals(LocalazeFetchOutcome.APPLIED, runtime.update().outcome)
     }
+
+    // L4 — the catalog applied is the version the policy accepted
+
+    @Test
+    fun theCatalogIsFetchedPinnedToTheAcceptedVersion() = blocking {
+        val transport = FakeTransport(
+            mutableMapOf(
+                "/version" to ok(versionBody("1.0.1")),
+                "/translations" to ok(dev.sharpy.localaze.fakes.fixture("updates/patch-1.0.1-ru.json"))))
+        val runtime = runtimeFor(
+            "ru", config = LocalazeConfig(apiKey = "k", applyImmediately = true, transport = transport))
+
+        assertEquals(LocalazeFetchOutcome.APPLIED, runtime.update().outcome)
+        val catalogUrl = transport.urls.single { it.contains("/translations/") }
+        assertTrue(catalogUrl.endsWith("/api/v1/read/translations/ru?format=resolved&version=1.0.1"), catalogUrl)
+    }
+
+    @Test
+    fun aCatalogOfAnotherVersionIsRefused() = blocking {
+        // /version offers a patch the policy accepts; the catalog that comes
+        // back is a major, which no policy accepts.
+        val reported = Reported()
+        val storage = dev.sharpy.localaze.fakes.FakeStorage()
+        val transport = FakeTransport(
+            mutableMapOf(
+                "/version" to ok(versionBody("1.0.1")),
+                "/translations" to ok(dev.sharpy.localaze.fakes.catalogSaying("swapped", "2.0.0"))))
+        val runtime = runtimeFor(
+            "ru",
+            config = LocalazeConfig(
+                apiKey = "k", applyImmediately = true, onDiagnostic = reported.callback,
+                transport = transport, storage = storage))
+
+        val status = runtime.update()
+
+        assertEquals(LocalazeFetchOutcome.FAILED, status.outcome)
+        assertTrue(status.detail!!.contains("version 2.0.0, not the 1.0.1"), status.detail)
+        assertEquals("Выход", runtime.render("auth.sign_out"))
+        assertEquals("1.0.0", runtime.version)
+        assertEquals(0, storage.writes, "a refused catalog leaves no trace")
+    }
+
+    @Test
+    fun aCatalogWithNoVersionIsRefused() = blocking {
+        val transport = FakeTransport(
+            mutableMapOf(
+                "/version" to ok(versionBody("1.0.1")),
+                "/translations" to ok(
+                    dev.sharpy.localaze.fakes.catalogSaying("unversioned", "1.0.1")
+                        .replace("\"version\":\"1.0.1\",", ""))))
+        val runtime = runtimeFor(
+            "ru", config = LocalazeConfig(apiKey = "k", applyImmediately = true, transport = transport))
+
+        assertEquals(LocalazeFetchOutcome.FAILED, runtime.update().outcome)
+        assertEquals("Выход", runtime.render("auth.sign_out"))
+    }
 }

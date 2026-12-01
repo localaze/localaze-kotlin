@@ -92,10 +92,10 @@ internal class Updater(
                 LocalazeFetchOutcome.REFUSED_BY_POLICY, detail, available)
         }
 
-        val path = buildString {
-            append("/api/v1/read/translations/$language?format=resolved")
-            if (pinnedVersion != null) append("&version=$pinnedVersion")
-        }
+        // Pinned to the version the policy just accepted, pin or no pin. The
+        // live catalog could otherwise move between the two requests, and a
+        // policy decision about one version would apply another.
+        val path = "/api/v1/read/translations/$language?format=resolved&version=$available"
 
         val response = get(path, etags[language])
             ?: return null to failed("The $language catalog could not be fetched")
@@ -112,9 +112,17 @@ internal class Updater(
             return null to failed("$path returned ${response.status}")
         }
 
-        val catalog = LocalazeCatalog.parse(response.body!!, fallbackVersion = available)
+        val catalog = LocalazeCatalog.parse(response.body!!)
         if (catalog == null || catalog.isEmpty) {
             return null to failed("The $language catalog had no readable messages")
+        }
+
+        // The policy accepted a version, not whatever came back. A catalog of
+        // any other version — a major, a downgrade, or none — is refused.
+        if (catalog.version != available) {
+            return null to failed(
+                "The $language catalog is version ${catalog.version}, not the $available " +
+                    "the update policy accepted; not applied")
         }
 
         // Belt and braces. LZ-62 guarantees a minor or patch release is
