@@ -1,18 +1,50 @@
-# Localaze for Kotlin and Android
+<p align="center">
+  <a href="https://localaze.com"><img src="https://raw.githubusercontent.com/localaze/localaze-contract/main/assets/localaze.png" alt="Localaze" width="72" height="72"></a>
+</p>
+
+<h1 align="center">Localaze for Kotlin and Android</h1>
 
 Typed translations for Android and JVM apps, generated from a [Localaze](https://localaze.com) release and updated over the air.
 
 [![CI](https://github.com/localaze/localaze-kotlin/actions/workflows/ci.yml/badge.svg)](https://github.com/localaze/localaze-kotlin/actions/workflows/ci.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/dev.sharpy.localaze/localaze?label=maven%20central)](https://central.sonatype.com/namespace/dev.sharpy.localaze)
+[![Maven Central](https://img.shields.io/maven-central/v/com.localaze/localaze?label=maven%20central)](https://central.sonatype.com/namespace/com.localaze)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Kotlin 2.1+](https://img.shields.io/badge/kotlin-2.1%2B-7F52FF)
 ![Android API 26+](https://img.shields.io/badge/android-API%2026%2B-3DDC84)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/localaze/localaze-contract/main/assets/over-the-air.gif" alt="A wording fix in the Localaze web app: edited, confirmed and released, and an installed app built with the SDK shows the new text moments later" width="880">
+</p>
+
+<p align="center"><a href="https://localaze.com"><b>localaze.com</b></a> · <a href="https://localaze.com/guide">Guide</a> · <a href="https://localaze.com/docs/api">REST API</a> · <a href="https://github.com/localaze">All SDKs</a></p>
 
 | Artifact | What it is |
 |---|---|
 | `com.localaze:localaze` | The runtime. Pure Kotlin/JVM, no dependencies |
 | `com.localaze:localaze-android` | The Android transport and storage, over `HttpURLConnection`, assets and `filesDir`. Depends on the runtime |
 | `com.localaze:localaze-generator` | A self-contained jar that writes your app's typed accessors from a release. Never linked into the app |
+
+## See it work
+
+**Let your AI assistant set it up.** Localaze is an MCP server. Connect Claude Code, Claude, Cursor, VS Code or
+ChatGPT with your own sign-in and ask it to localise your app: it creates the project and the keys, writes every
+plural form each language needs, releases, and hands you a key for this SDK. Your link is in Localaze under
+*Workspace → Connect your AI*.
+
+```sh
+claude mcp add --transport http localaze <your link>
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/localaze/localaze-contract/main/assets/ai-setup.gif" alt="An AI assistant connected over MCP creates a project, adds German and Spanish, creates six keys, translates and confirms them, and releases, while the Localaze web app fills up beside it" width="880">
+</p>
+
+**Your compiler checks translations.** Generation fails while a translation is missing, and a mistake in a call
+site is a compile error, not a blank screen. The recording shows TypeScript; Kotlin refuses the same mistakes.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/localaze/localaze-contract/main/assets/type-safety.gif" alt="The generator refuses a release with two missing translations, then succeeds; calling a plural accessor without its count, and misspelling an accessor, are compile errors" width="880">
+</p>
 
 ## Why
 
