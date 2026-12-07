@@ -1330,4 +1330,47 @@ class ConformanceTest {
         createLocaleMatcher(table.supported, table.fallback, aliases = nulls, onDiagnostic = reported.callback)
         assertEquals(2, reported.messages.size, "${reported.messages}")
     }
+
+    // Reconciliation — contract/conformance.json
+
+    /**
+     * The cases in each group of `contract/conformance.json` that bind this
+     * runtime — every case not marked `"applies": "server"` — as they stood
+     * when this suite was last checked against the contract.
+     *
+     * The tests here are not named by case id, so nothing else notices when
+     * the contract gains a case: section 13 went unimplemented here for a
+     * contract release because of exactly that. The generator group's tests
+     * are in `generator/src/test` and `golden/`.
+     */
+    @Test
+    fun everyContractCaseIsReconciled() {
+        @Suppress("UNCHECKED_CAST")
+        val cases = (dev.sharpy.localaze.Json.parse(
+            fixture("../conformance.json")) as Map<String, Any?>)["cases"] as List<Map<String, Any?>>
+
+        val applicable = LinkedHashMap<String, Int>()
+        for (case in cases) {
+            if (case["applies"] == "server") continue
+            val group = case["group"] as String
+            applicable[group] = (applicable[group] ?: 0) + 1
+        }
+
+        assertEquals(
+            mapOf(
+                "rendering" to 3,
+                "policy" to 10,
+                "signature" to 6,
+                "fetch" to 9,
+                "resolution" to 7,
+                "failure" to 11,
+                "config" to 4,
+                "purity" to 4,
+                "locale" to 4,
+                "generator" to 21,
+            ),
+            applicable,
+            "contract/conformance.json has changed since this suite was reconciled with it. " +
+                "A case added since means implementing it here, with a test, then updating the count.")
+    }
 }
