@@ -8,9 +8,11 @@ import dev.sharpy.localaze.LocalazeResponse
 import dev.sharpy.localaze.LocalazeStorage
 import dev.sharpy.localaze.LocalazeUpdatePolicy
 import dev.sharpy.localaze.LocalazeVersion
+import dev.sharpy.localaze.createLocaleMatcher
 import dev.sharpy.localaze.localazeCacheKey
 import dev.sharpy.localaze.localazeIsoUtc
 import dev.sharpy.localaze.localazeRender
+import dev.sharpy.localaze.matchLocale
 import dev.sharpy.localaze.fakes.DefaultHttpTransport
 import dev.sharpy.localaze.fakes.FakeStorage
 import dev.sharpy.localaze.fakes.FakeTransport
@@ -1224,5 +1226,108 @@ class ConformanceTest {
             assertFalse(code.contains("androidx."), name)
             assertFalse(code.contains("okhttp"), name)
         }
+    }
+
+    // Locale — contract section 13
+
+    /** One table of the shared locale-matching.json, so every SDK checks the same rows. */
+    @Suppress("UNCHECKED_CAST")
+    private class LocaleTable(name: String) {
+        private val table = (dev.sharpy.localaze.Json.parse(
+            fixture("locale-matching.json")) as Map<String, Any?>)[name] as Map<String, Any?>
+
+        val supported = table["supported"] as List<String>
+        val fallback = table["fallback"] as String
+        val map = table["map"] as Map<String, String>? ?: emptyMap()
+        val reportedOnce = table["reportedOnce"] as List<String>? ?: emptyList()
+        val rows = (table["rows"] as List<Map<String, Any?>>).map { row ->
+            LocaleRow(row["preferred"] as List<String>, row["expect"] as String, row["why"] as String)
+        }
+    }
+
+    private class LocaleRow(val preferred: List<String>, val expect: String, val why: String) {
+        override fun toString() = "${preferred.map { "\"$it\"" }}: $why"
+    }
+
+    @Test
+    fun localeMatching() {
+        val table = LocaleTable("matching")
+        assertTrue(table.rows.isNotEmpty(), "a dropped table would hollow out this test")
+
+        for (row in table.rows) {
+            assertEquals(row.expect, matchLocale(row.preferred, table.supported, table.fallback), "$row")
+        }
+    }
+
+    @Test
+    fun localeAliases() {
+        val table = LocaleTable("aliases")
+        assertTrue(table.rows.isNotEmpty(), "a dropped table would hollow out this test")
+
+        val match = createLocaleMatcher(table.supported, table.fallback, aliases = table.map)
+        for (row in table.rows) {
+            assertEquals(row.expect, match(row.preferred), "$row")
+            // matchLocale takes the same aliases and chooses the same.
+            assertEquals(
+                row.expect, matchLocale(row.preferred, table.supported, table.fallback, aliases = table.map), "$row")
+        }
+    }
+
+    @Test
+    fun localeAliasToNothingReported() {
+        // KLINGON names tlh, which the release does not carry by any step.
+        // Checked once, when the matcher is made, so five matches report it
+        // once and not five times.
+        val table = LocaleTable("aliases")
+        val reported = Reported()
+        val match = createLocaleMatcher(
+            table.supported, table.fallback, aliases = table.map, onDiagnostic = reported.callback)
+
+        repeat(5) { assertEquals("ru", match(listOf("KLINGON", "ru"))) }
+
+        assertEquals(table.reportedOnce.size, reported.messages.size, "${reported.messages}")
+        for (name in table.reportedOnce) {
+            assertTrue(reported.mentions(name), "$name: ${reported.messages}")
+        }
+    }
+
+    @Test
+    fun localeNeverThrows() {
+        val table = LocaleTable("matching")
+        val odd = listOf<List<String>>(
+            emptyList(), listOf(""), listOf("   "), listOf("ру"), listOf("🙂"), listOf("x".repeat(10_000)),
+            listOf("-", "_", "\u0000"))
+
+        for (preferred in odd) {
+            assertEquals(table.fallback, matchLocale(preferred, table.supported, table.fallback), "$preferred")
+        }
+
+        // A null from Java, inside a list typed as strings, is a tag that
+        // matches nothing; the next one still counts.
+        @Suppress("UNCHECKED_CAST")
+        val withNull = listOf(null, "ru") as List<String>
+        assertEquals("ru", matchLocale(withNull, table.supported, table.fallback))
+
+        // A broken diagnostic is caught when the matcher reports an alias, and
+        // the matcher still works.
+        var called = 0
+        val throwing: (String, String?) -> Unit = { _, _ ->
+            called++
+            throw IllegalStateException("a broken diagnostic")
+        }
+        val match = createLocaleMatcher(
+            table.supported, table.fallback, aliases = mapOf("KLINGON" to "tlh"), onDiagnostic = throwing)
+        assertEquals(1, called)
+        assertEquals("ru", match(listOf("KLINGON", "ru")))
+        assertEquals(
+            table.fallback,
+            matchLocale(listOf("KLINGON"), table.supported, table.fallback, mapOf("KLINGON" to "tlh"), throwing))
+
+        // Nulls a Java caller puts in the aliases are reported, not thrown.
+        val reported = Reported()
+        @Suppress("UNCHECKED_CAST")
+        val nulls = mapOf(null to "ru", "RUS" to null) as Map<String, String>
+        createLocaleMatcher(table.supported, table.fallback, aliases = nulls, onDiagnostic = reported.callback)
+        assertEquals(2, reported.messages.size, "${reported.messages}")
     }
 }

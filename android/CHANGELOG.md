@@ -2,6 +2,10 @@
 
 Versions follow `contract/RELEASING.md`: the Dart, Swift and Kotlin packages release together, at the same version.
 
+## Unreleased
+
+- No changes of its own. Built on `localaze` 0.4.0, which adds `matchLocale` for choosing a locale (contract section 13).
+
 ## 0.3.0 — 2026-12-01
 
 - `AndroidTransport`: the timeout covers the whole request, body included; bodies are capped at 5 MiB; a redirect to another origin fails instead of resending the key, while a same-origin one is followed.
