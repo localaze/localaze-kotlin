@@ -17,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.3.0"
+        versionName = "0.4.0"
 
         // An emulator reaches the host at 10.0.2.2, not localhost. A device on
         // the same network wants the machine's address — change it here.
@@ -51,7 +51,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("com.localaze:localaze-android:0.3.0")
+    implementation("com.localaze:localaze-android:0.4.0")
 
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.material3:material3")

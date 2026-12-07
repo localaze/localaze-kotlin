@@ -2,7 +2,7 @@
 
 Versions follow `contract/RELEASING.md`: the Dart, Swift and Kotlin packages release together, at the same version.
 
-## Unreleased
+## 0.4.0 — 2026-12-07
 
 - No changes of its own. Built on `localaze` 0.4.0, which adds `matchLocale` for choosing a locale (contract section 13).
 
