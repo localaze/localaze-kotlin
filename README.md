@@ -170,6 +170,25 @@ fun InboxTitle(model: TranslationsViewModel) {
 
 Translations do not go through `strings.xml`. Android resources compile into the APK and cannot be replaced over the air, and their plural handling is the system's rather than the generated rules', which would make Android the one platform that renders differently. The cost is that system locale features and accessibility tooling see no resources for these strings.
 
+### Choosing a locale
+
+`forLocale` takes the language to show. To choose it from what a person prefers, pass their tags to `matchLocale`, most preferred first. Each is matched exactly, then by its language alone (`ru-RU` takes `ru`), then by another region of that language (`pt` takes `pt-BR`), with case, surrounding whitespace and `_` for `-` ignored. The result is spelled as the release spells it, and with no match it is the fallback; a malformed tag is passed over, never an error. On Android the device's tags are `LocaleList.getDefault().toLanguageTags().split(",")`.
+
+When a language comes from your own data spelled your own way, such as `AZE` in a database, give `matchLocale` aliases:
+
+<!-- snippet: src/test/kotlin/dev/sharpy/localaze/golden/ReadmeSnippetsTest.kt#locale -->
+```kotlin
+val locale = matchLocale(
+    listOf(stored),                                // "AZE", as your database holds it
+    Localaze.supportedLocales,                     // the languages the release carries
+    Localaze.SOURCE_LOCALE,                        // when nothing matches
+    aliases = mapOf("AZE" to "az", "RUS" to "ru"),
+)
+val t = Localaze.forLocale(locale, config)
+```
+
+An alias is matched only as a whole value, and one whose language the release does not carry is ignored and reported through `onDiagnostic`. To match often, make the matcher once with `createLocaleMatcher(supported, fallback, aliases, onDiagnostic)`, which checks the aliases once. Every Localaze SDK chooses by this rule, [section 13 of the contract](https://github.com/localaze/localaze-contract/blob/main/runtime-contract.md#13-choosing-a-locale).
+
 ## Updates over the air
 
 Fetching is explicit, so it never blocks a screen. Call it on launch, on resume, or from WorkManager:
